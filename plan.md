@@ -1,0 +1,141 @@
+# Chunkwise: v1 Plan
+
+Read this before touching code. Tickets live in `.scratch/chunkwise-v1/issues/` (one file per ticket).
+Last updated: 2026-09-22.
+
+## 1. Goal
+
+A student uploads a PDF and gets an MCQ quiz generated from it.
+
+- v1 users: the owner + about 10 classmates. Not public. Free tiers only ($0).
+- Learning goal: learn AI engineering by shipping a real system (embeddings and vector search with Hugging Face, LLM calls, FastAPI, evaluation, deployment). No tutorial-following.
+
+## 2. Working agreement
+
+Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgical changes, goal-driven execution (every ticket has a step -> verify list and acceptance criteria).
+
+**Ownership**
+- Hand-written by the owner (this is the learning): chunking, embedding, retrieval (T08, T09), LLM seam, quiz generation and validation (T10, T11), grounding check (T13), eval harness (T14). Plus the human tickets T01, T02, T05, T15, T17.
+- An AI agent may scaffold: T03, T04, T06, T16, and the UI parts of T07 and T12. The owner reviews every diff.
+- An agent may write tests for any ticket. It must not write hand-owned code unless asked, and must explain design choices when asked.
+
+## 3. Dev machine
+
+- Borrowed 2017 Intel i5 Mac, 8 GB RAM. Exact macOS version is recorded in T01.
+- **No Homebrew.** Its installer now aborts on Intel Macs and Intel loses new binary packages from Sept 2026. Use official installers and uv.
+- **No Docker, no local Postgres, no Redis.** Database work uses Neon branches `dev` and `test`.
+- **Python 3.12, pinned.** PyTorch's last macOS Intel wheels are the 2.2 series, which stop at Python 3.12.
+- Node LTS by macOS version (Node 24 needs macOS 13.5+, else Node 22). VS Code with 7 extensions.
+- Commands: `SETUP.md`. Check script: `scripts/check-env.sh`.
+
+## 4. Scope
+
+**In v1:** PDF upload and parsing, page-aware chunking, HF embeddings + pgvector search, MCQ generation with one free model (Groq), grounding check, take-quiz UI, invite-code accounts (JWT), eval script, minimal React UI (login, library, quiz, results).
+
+**Out of v1 (v2 candidates):** hybrid search + reranker, gateway with fallback/Redis cache/rate limits, PPTX, Google sign-in, difficulty inference, flashcards, public `/ask`, observability, public launch, mobile app.
+
+**Parked:** the cooking-assistant agent (project 2).
+
+## 5. Stack and flow
+
+- Backend: Python 3.12, FastAPI, Pydantic, Postgres + pgvector. SQLAlchemy 2.x + Alembic by default.
+- Embeddings: small Hugging Face model (384-dim class). How it runs is decided by spike T05.
+- LLM: Groq free tier only. Keep each call under about 4k tokens.
+- Frontend: Vite + React + Tailwind. Four screens: login, library, quiz, results.
+- Hosting: Render free (API + static frontend) + Neon free (Postgres/pgvector).
+- Background work: no separate worker on Render free. Ingestion and generation run inside the API process, with job status in Postgres.
+- Module design and seams: `docs/ARCHITECTURE.md`.
+
+**Flow**
+1. Upload PDF -> text per page -> chunk (page-aware) -> embed -> pgvector.
+2. Student picks difficulty -> retrieve chunks -> Groq returns JSON MCQs -> validate -> grounding check -> store.
+3. Student takes the quiz -> score, explanation, source page -> history.
+
+## 6. Decisions log (accepted)
+
+| Decision | Choice |
+|---|---|
+| Quiz format | 10 MCQs, 4 options, 1 correct, one-line explanation, source page, difficulty tag |
+| Difficulty | Student picks Easy / Medium / Hard. Easy = recall/recognize, Medium = understand/apply, Hard = analyze/evaluate (master's-level reasoning) |
+| Input | Text-based PDF, max 20 pages, max 10 MB. Scanned PDFs rejected with a clear message |
+| Auth | Invite-code signup, email + password, JWT |
+| Users | Owner + about 10 classmates |
+| Model | Groq free tier only. Users see a notice that PDFs go to a third-party free tier |
+| Hosting | Render free + Neon free |
+| Tooling | No Homebrew, no Docker locally; uv (macOS 13+) or python.org + venv (macOS 12) |
+| PDF library | Start with a permissively licensed one (e.g. pypdf). Swap only if extraction quality fails (T07) |
+| Seams | Two only: LLM client and embedder (real + fake each). Nothing else gets a seam in v1 |
+| Quality tooling | pre-commit (ruff-check, ruff-format, trailing-whitespace, end-of-file-fixer, check-yaml, check-added-large-files) run locally on every commit; GitHub Actions runs lint + test on every push/PR. Both live in T02, hand-written by the owner as a learning target, not scaffolded |
+
+## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
+
+- Groq free (GPT-OSS models): 30 req/min, 1,000 req/day, 8,000 tokens/min, 200k tokens/day. Llama 3.3 70B: 12k tokens/min, 100k/day. Limits are per organization.
+- Render free: web service sleeps after 15 idle minutes (about 1 minute to wake), 750 instance hours/month, no background workers or cron, ephemeral disk.
+- Neon free: 0.5 GB storage, 100 compute-hours/month, compute suspends after 5 idle minutes, pgvector available, 10 branches per project.
+
+**Token math (estimate, replace with measurements from T10 and T13):** about 3-4k tokens to generate a quiz + about 3-4k for one batched grounding check = about 8k per quiz. A 200k daily cap is roughly 25 quizzes a day across all users, about 2 per student, and eval runs draw from the same cap.
+
+**Consequences:** send only retrieved chunks to the LLM (never a whole deck); per-user daily limits; delete old data; tell users about the cold start.
+
+## 8. Definition of done (v1)
+
+All four must hold:
+1. 5 real PDFs uploaded, 50 generated questions reviewed by hand: at least 85% correct and answerable from the cited page.
+2. Upload to quiz in under about 60 seconds for a 20-page PDF.
+3. 3 classmates finish a quiz unaided and give feedback.
+4. Deployed at a URL.
+
+## 9. Tickets
+
+Status: APPROVED. Published as files. Tracker: local files. Hand-owned tickets are `ready-for-human`; the rest are `ready-for-agent`.
+
+| ID | Title | Blocked by | Owner | Est. hrs |
+|---|---|---|---|---|
+| 01 | Dev machine setup | none | You | 2 |
+| 02 | Repo skeleton and conventions | 01 | You | 3 |
+| 03 | Walking skeleton (React -> FastAPI -> Postgres) | 02 | Agent | 4 |
+| 04 | Deploy the skeleton (Render + Neon) | 03 | Agent | 3 |
+| 05 | Spike: embedding runtime | 04 | You | 3 |
+| 06 | Invite-code signup + login | 03 | Agent | 5 |
+| 07 | Upload PDF -> per-page text -> library | 06 | You (parse) + Agent (UI) | 6 |
+| 08 | Ingest: chunk -> embed -> pgvector, with status | 05, 07 | You | 8 |
+| 09 | Retrieve: top-k chunks with page numbers | 08 | You | 5 |
+| 10 | Generate 10 MCQs end-to-end (Medium) | 09 | You | 8 |
+| 11 | Difficulty levels: rubrics, tags, picker | 10 | You | 5 |
+| 12 | Take quiz: answer, score, explanation, history | 10 | Agent | 5 |
+| 13 | Grounding check on each MCQ | 10 | You | 6 |
+| 14 | Eval harness: golden PDFs, automated scores | 11, 13 | You | 8 |
+| 15 | Quality gate: review 50 questions, tune to 85% | 14 | You | 6 |
+| 16 | Limits for 11 users: daily cap, 7-day delete, notice | 12 | Agent | 4 |
+| 17 | Pilot with 3 classmates + go/no-go | 15, 16 | You | 5 |
+
+Critical path: 01 -> 02 -> 03 -> 04 -> 05 -> 08 -> 09 -> 10 -> 13 -> 14 -> 15 -> 17.
+Work the frontier: start any ticket whose blockers are all done.
+
+## 10. Timeline
+
+About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estimates are guesses: recalibrate after T01 to T05.
+
+| Weeks | Tickets |
+|---|---|
+| 1-2 | 01-06 |
+| 3-4 | 07-09 |
+| 5-7 | 10-13 |
+| 7-9 | 14-17 |
+| 10 | Buffer |
+
+## 11. Risks and open items
+
+| Risk / open item | Handled in |
+|---|---|
+| Homebrew unusable on Intel Mac | T01 (official installers + uv) |
+| macOS 12 needs extra steps (uv, Node 22, older VS Code) | T01 (macOS version decides the path) |
+| PyTorch has no recent Intel Mac wheels; embedding stack may not install locally | T05 (spike) |
+| Embedding model may not fit Render free RAM | T05 (spike) |
+| Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
+| PDF extraction quality on slide-exported PDFs | T07 |
+| Which Groq model gives valid JSON and best quality | T10 (comparison) |
+| Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
+| Neon 0.5 GB storage cap | T16 (7-day delete) |
+| Render cold start (about 1 min) | T04 (landing note), T17 (feedback) |
+| Lecture PDFs are copyrighted | Golden files git-ignored; notice at upload (T16) |

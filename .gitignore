@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# macOS / editors
+.DS_Store
+.idea/
+
+# Lecture material is copyrighted: keep golden test files out of git
+backend/evals/golden/*.pdf
+backend/evals/golden/*.pptx
+
+*.log

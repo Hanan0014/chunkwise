@@ -1,0 +1,49 @@
+# Chunkwise CI — backend lint + test, on every push and pull request.
+#
+# This file is a SKELETON. Every TODO below is a placeholder value, not
+# working config — replace each one, then push and watch it run under the
+# repo's "Actions" tab on GitHub. If a step fails, read that step's log:
+# it names the exact line and command that broke.
+#
+# Hints, not answers:
+# - "on:" needs the branch to watch for push, and pull_request with no
+#   branches listed means "run on PRs targeting any branch."
+# - Runners: GitHub's standard free Linux runner is called "ubuntu-latest".
+# - Actions come from the Marketplace. Search "checkout" and "setup-uv" on
+#   github.com/marketplace/actions to find their current version tags (the
+#   part after the @). Pin an exact tag, don't leave a floating one.
+# - The three commands to run are the same ones in README.md: sync deps,
+#   then lint, then test.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - TODO-branch-name
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: TODO-runner
+
+    steps:
+      - name: Checkout code
+        uses: TODO-action-owner/action-name@TODO-version
+
+      - name: Install uv
+        uses: TODO-action-owner/action-name@TODO-version
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies
+        working-directory: backend
+        run: TODO-command
+
+      - name: Lint
+        working-directory: backend
+        run: TODO-command
+
+      - name: Test
+        working-directory: backend
+        run: TODO-command
