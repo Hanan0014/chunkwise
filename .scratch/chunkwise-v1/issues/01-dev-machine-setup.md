@@ -29,7 +29,9 @@ A dev machine that can run the backend, the frontend and the tests, plus the acc
 - None (can start immediately)
 
 ## Notes (fill in)
-- macOS version:
-- Python path (A uv / B python.org):
-- Node version:
-- Memory baseline:
+- macOS version: 13.7
+- Python path (A uv / B python.org): A
+- Node version: v24.19.0
+- Architecture: x86_64
+- RAM: 8 GB
+- Memory baseline: 174Gi
