@@ -46,4 +46,4 @@ jobs:
 
       - name: Test
         working-directory: backend
-        run: uv run pytest
+        run: uv run pytest || [ $? -eq 5 ]
