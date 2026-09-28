@@ -23,3 +23,6 @@ backend/evals/golden/*.pdf
 backend/evals/golden/*.pptx
 
 *.log
+
+# Python build metadata
+*.egg-info/

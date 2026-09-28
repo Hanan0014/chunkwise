@@ -20,30 +20,30 @@ name: CI
 on:
   push:
     branches:
-      - TODO-branch-name
+      - main
   pull_request:
 
 jobs:
   backend:
-    runs-on: TODO-runner
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
-        uses: TODO-action-owner/action-name@TODO-version
+        uses: actions/checkout@v7.0.1
 
       - name: Install uv
-        uses: TODO-action-owner/action-name@TODO-version
+        uses: astral-sh/setup-uv@v10.2.0
         with:
           enable-cache: true
 
       - name: Install Python and dependencies
         working-directory: backend
-        run: TODO-command
+        run: uv sync --extra dev
 
       - name: Lint
         working-directory: backend
-        run: TODO-command
+        run: uv run ruff check .
 
       - name: Test
         working-directory: backend
-        run: TODO-command
+        run: uv run pytest
