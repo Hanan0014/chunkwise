@@ -1,0 +1,83 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #19241f;
+  background: #f4f6f1;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+
+.page-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(300px, 510px) minmax(180px, 250px);
+  align-content: center;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(36px, 8vw, 112px);
+  padding: 48px 24px;
+  background-image: radial-gradient(#dce3d9 0.7px, transparent 0.7px);
+  background-size: 19px 19px;
+}
+
+.status-card {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(32px, 6vw, 64px);
+  border: 1px solid #e8ebe4;
+  border-radius: 8px;
+  background: #fffefa;
+  box-shadow: 0 24px 70px #2033270b, 0 2px 8px #20332708;
+}
+
+.eyebrow, .card-footer, .side-note > span {
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.eyebrow { display: flex; align-items: center; gap: 9px; color: #718077; }
+.eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: #8ebc73; box-shadow: 0 0 0 4px #8ebc731c; }
+
+h1 {
+  margin: 39px 0 15px;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(36px, 5vw, 52px);
+  font-weight: 600;
+  letter-spacing: -.06em;
+  line-height: 1.08;
+}
+h1 span { color: #718c73; }
+.intro { max-width: 350px; margin: 0; color: #79837c; font-size: 14px; line-height: 1.8; }
+.status-list { margin-top: 38px; border-top: 1px solid #edf0ea; }
+.status-row { display: flex; justify-content: space-between; align-items: center; min-height: 59px; border-bottom: 1px solid #edf0ea; }
+.status-label { display: flex; align-items: center; gap: 11px; color: #4e5c52; font-size: 13px; font-weight: 600; }
+.status-indicator { width: 8px; height: 8px; border-radius: 50%; background: #c2c9c3; }
+.status-indicator.ready { background: #68a56c; box-shadow: 0 0 0 4px #68a56c1c; }
+.status-indicator.error { background: #cc6b5d; box-shadow: 0 0 0 4px #cc6b5d1c; }
+.status-value { color: #9aa29c; font-family: "DM Mono", monospace; font-size: 11px; }
+.status-value.ready { color: #528659; }
+.status-value.error { color: #b05449; }
+.error-message { color: #b05449; font-size: 12px; line-height: 1.6; }
+.card-footer { display: flex; justify-content: space-between; margin-top: 30px; color: #a0aaa0; font-size: 9px; }
+.side-note { max-width: 210px; }
+.note-mark { color: #9eb69b; font-family: Manrope, sans-serif; font-size: 42px; font-weight: 500; letter-spacing: -.08em; }
+.side-note p { margin: 13px 0 19px; color: #67766b; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 500; line-height: 1.55; }
+.side-note > span { color: #98a399; font-size: 9px; }
+
+@media (max-width: 640px) {
+  .page-shell { grid-template-columns: minmax(0, 1fr); gap: 30px; max-width: 520px; margin: auto; }
+  .side-note { display: flex; align-items: center; gap: 15px; max-width: none; padding: 0 8px; }
+  .note-mark { font-size: 30px; }
+  .side-note p { max-width: 200px; margin: 0; font-size: 14px; }
+  .side-note > span { margin-left: auto; text-align: right; }
+}
