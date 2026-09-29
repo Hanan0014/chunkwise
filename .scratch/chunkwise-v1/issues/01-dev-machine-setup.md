@@ -1,6 +1,6 @@
 # 01 · Dev machine setup
 
-Status: ready-for-human
+Status: complete
 Owner: You
 Estimate: about 2 hours
 
@@ -18,12 +18,12 @@ A dev machine that can run the backend, the frontend and the tests, plus the acc
 8. Open Activity Monitor with VS Code and a browser running -> verify: memory pressure stays green; note the baseline
 
 ## Acceptance criteria
-- [ ] Environment check passes with nothing MISSING
-- [ ] Python is 3.12.x, not newer
-- [ ] Homebrew is not installed or not used
-- [ ] GitHub, Neon, Render and Groq accounts exist; Neon has dev and test branches with the vector extension
-- [ ] No secret is tracked by git
-- [ ] macOS version, RAM and free disk are recorded below
+- [x] Environment check passes with nothing MISSING
+- [x] Python is 3.12.x, not newer
+- [x] Homebrew is not installed or not used
+- [x] GitHub, Neon, Render and Groq accounts exist; Neon has dev and test branches with the vector extension
+- [x] No secret is tracked by git
+- [x] macOS version, RAM and free disk are recorded below
 
 ## Blocked by
 - None (can start immediately)
@@ -35,3 +35,5 @@ A dev machine that can run the backend, the frontend and the tests, plus the acc
 - Architecture: x86_64
 - RAM: 8 GB
 - Memory baseline: 174Gi
+- Free disk (checked 2026-09-28): 173Gi
+- Verification: environment check passed (6 OK, 0 MISSING); Python 3.12.14. Homebrew is installed but was not used for this project setup. GitHub private repo and local machine checks verified; Neon branches/vector extension and Render/Groq accounts confirmed by owner, not independently inspected.

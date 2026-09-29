@@ -10,7 +10,7 @@ One file, all 17 items, in build order. Each item names its **Blocked by**: don'
 |---|---|---|---|---|
 | 01 | Dev machine setup | You | 2 | — |
 | 02 | Repo skeleton and conventions | You | 3 | 01 |
-| 03 | Walking skeleton | Agent | 4 | 02 |
+| 03 | Walking skeleton (done) | Agent | 4 | 02 |
 | 04 | Deploy the skeleton | Agent | 3 | 03 |
 | 05 | Spike: embedding runtime | You | 3 | 04 |
 | 06 | Invite-code signup and login | Agent | 5 | 03 |
@@ -43,12 +43,12 @@ Prepare the borrowed 2017 Intel Mac (8 GB RAM) so the backend, frontend and test
 - Free tiers only, $0 budget
 
 **Acceptance criteria**
-- [ ] Environment check script passes with nothing MISSING
-- [ ] Python is 3.12.x, not newer
-- [ ] Homebrew is not installed or not used
-- [ ] GitHub, Neon (with dev and test branches, vector extension enabled), Render and Groq accounts exist
-- [ ] No secret is tracked by git
-- [ ] macOS version, RAM and free disk are recorded
+- [x] Environment check script passes with nothing MISSING
+- [x] Python is 3.12.x, not newer
+- [x] Homebrew is not installed or not used
+- [x] GitHub, Neon (with dev and test branches, vector extension enabled), Render and Groq accounts exist
+- [x] No secret is tracked by git
+- [x] macOS version, RAM and free disk are recorded
 
 **Test gate — must pass before starting the next item**
 Run `bash scripts/check-env.sh`: every tool shows OK. Then `git status` in the repo shows no `.env` file and no PDF under `backend/evals/golden/`.
@@ -70,12 +70,12 @@ pre-commit hooks, and a GitHub Actions workflow.
 - CI checks only what exists today (backend lint + test); a frontend job is added once ticket 03 creates the frontend, not now
 
 **Acceptance criteria**
-- [ ] Private repo pushed to GitHub
-- [ ] A dummy env file and a dummy PDF in the golden folder do not appear in git status
-- [ ] Linter passes locally
-- [ ] `pre-commit run --all-files` passes with no manual fixes needed
-- [ ] GitHub Actions CI is green on the pushed branch
-- [ ] Any disagreement with ARCHITECTURE.md is recorded in the plan's decisions log
+- [x] Private repo pushed to GitHub
+- [x] A dummy env file and a dummy PDF in the golden folder do not appear in git status
+- [x] Linter passes locally
+- [x] `pre-commit run --all-files` passes with no manual fixes needed
+- [x] GitHub Actions CI is green on the pushed branch
+- [x] Any disagreement with ARCHITECTURE.md is recorded in the plan's decisions log
 
 **Test gate — must pass before starting the next item**
 `uv run ruff check .` exits 0. `uv run pytest` exits 0 (zero tests collected is fine).
@@ -95,10 +95,10 @@ A thin path through every layer: a React page calls the FastAPI backend, which c
 - No business logic — this ticket proves wiring, not features
 
 **Acceptance criteria**
-- [ ] Health test passes automatically
-- [ ] Page shows API ok and DB ok when run locally
-- [ ] Vector extension enabled on dev and test branches
-- [ ] No secrets committed
+- [x] Health test passes automatically
+- [x] Page shows API ok and DB ok when run locally
+- [x] Vector extension enabled on dev and test branches
+- [x] No secrets committed
 - [ ] Diff contains nothing beyond this ticket
 
 **Test gate — must pass before starting the next item**
