@@ -7,7 +7,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/health")
+    fetch(`${import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000"}/health`)
       .then((response) => {
         if (!response.ok) throw new Error(`API returned ${response.status}`);
         return response.json() as Promise<Health>;
@@ -40,6 +40,9 @@ export default function App() {
             {error} Make sure the backend is running.
           </p>
         )}
+        <p className="intro">
+          First load can take a minute while the free server wakes up.
+        </p>
         <div className="card-footer">
           <span>CHUNKWISE</span>
           <span>ONE STEP AT A TIME</span>

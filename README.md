@@ -46,6 +46,24 @@ Open the Vite URL (`http://127.0.0.1:5173`). The page calls
 `http://127.0.0.1:8000/health`; both rows show `ok` when the API and its Neon
 database connection are available.
 
+## Deploy (ticket 04)
+
+Secrets go only in the Render dashboard, never in git. Production uses the Neon default
+branch (not `dev` or `test`).
+
+1. Neon, once, from the default branch's SQL editor: `CREATE EXTENSION IF NOT EXISTS vector;`
+   Then from `backend/`, with `DATABASE_URL_UNPOOLED` exported to the default branch's direct
+   string: `uv run alembic upgrade head`.
+2. Render -> New -> Web Service, connect this repo. Root directory `backend`, runtime Python,
+   build `pip install .`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`,
+   health check path `/health`. Environment: `PYTHON_VERSION=3.12.x`, `DATABASE_URL` (pooled
+   string of the default branch), `FRONTEND_ORIGIN` (set after step 3).
+3. Render -> New -> Static Site, same repo. Root directory `frontend`, build
+   `npm install && npm run build`, publish directory `dist`. Environment: `VITE_API_URL`
+   (the API's `https://...onrender.com` address, no trailing slash). Copy the site's address
+   into the API's `FRONTEND_ORIGIN` and redeploy the API.
+4. Open `<api>/health`, then the static site. Both rows should show `ok`.
+
 ## Quality commands
 
 ```

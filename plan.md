@@ -68,6 +68,7 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | Quality tooling | pre-commit (ruff-check, ruff-format, trailing-whitespace, end-of-file-fixer, check-yaml, check-added-large-files) run locally on every commit; GitHub Actions runs lint + test on every push/PR. Both live in T02, hand-written by the owner as a learning target, not scaffolded |
 | T02 architecture audit (2026-09-28) | No disagreements with `docs/ARCHITECTURE.md`; tracked folder layout matches the T02 stage. Files explicitly deferred to T03 remain absent. |
 | T03 database wiring (2026-09-28) | Application queries use pooled `DATABASE_URL`; Alembic requires direct `DATABASE_URL_UNPOOLED`. A temporary one-column `walking_skeleton` table provides a real upgrade/downgrade check and is not a domain table. |
+| T04 deploy config (2026-10-19) | Render is configured in the dashboard, not a `render.yaml` (one fewer file; steps live in the README). API builds with `pip install .` on Python 3.12. Frontend reads the API address from build-time `VITE_API_URL`; API reads the allowed page origin from `FRONTEND_ORIGIN`. Production uses the Neon default branch, migrated once from a laptop with `DATABASE_URL_UNPOOLED`. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
