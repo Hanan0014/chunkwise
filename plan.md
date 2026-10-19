@@ -21,11 +21,10 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 
 ## 3. Dev machine
 
-- Borrowed 2017 Intel i5 Mac, 8 GB RAM. Exact macOS version is recorded in T01.
-- **No Homebrew.** Its installer now aborts on Intel Macs and Intel loses new binary packages from Sept 2026. Use official installers and uv.
+- Since 2026-10-19: laptop with Ubuntu 24.04 LTS, Intel i7-7820HQ (x86_64), 15 GB RAM. Details in T01. (T01 to T03 were done on a borrowed 2017 Intel Mac, 8 GB RAM.)
 - **No Docker, no local Postgres, no Redis.** Database work uses Neon branches `dev` and `test`.
-- **Python 3.12, pinned.** PyTorch's last macOS Intel wheels are the 2.2 series, which stop at Python 3.12.
-- Node LTS by macOS version (Node 24 needs macOS 13.5+, else Node 22). VS Code with 7 extensions.
+- **Python 3.12, pinned.** Render deploys on 3.12 and `uv.lock` is built for it. (The original reason, PyTorch's last macOS Intel wheels stopping at 3.12, no longer applies.)
+- Python via uv, Node 22 LTS via nvm, VS Code with 7 extensions.
 - Commands: `SETUP.md`. Check script: `scripts/check-env.sh`.
 
 ## 4. Scope
@@ -62,13 +61,14 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | Users | Owner + about 10 classmates |
 | Model | Groq free tier only. Users see a notice that PDFs go to a third-party free tier |
 | Hosting | Render free + Neon free |
-| Tooling | No Homebrew, no Docker locally; uv (macOS 13+) or python.org + venv (macOS 12) |
+| Tooling | No Docker locally; uv for Python, nvm for Node (Ubuntu laptop since 2026-10-19; the Mac used no Homebrew) |
 | PDF library | Start with a permissively licensed one (e.g. pypdf). Swap only if extraction quality fails (T07) |
 | Seams | Two only: LLM client and embedder (real + fake each). Nothing else gets a seam in v1 |
 | Quality tooling | pre-commit (ruff-check, ruff-format, trailing-whitespace, end-of-file-fixer, check-yaml, check-added-large-files) run locally on every commit; GitHub Actions runs lint + test on every push/PR. Both live in T02, hand-written by the owner as a learning target, not scaffolded |
 | T02 architecture audit (2026-09-28) | No disagreements with `docs/ARCHITECTURE.md`; tracked folder layout matches the T02 stage. Files explicitly deferred to T03 remain absent. |
 | T03 database wiring (2026-09-28) | Application queries use pooled `DATABASE_URL`; Alembic requires direct `DATABASE_URL_UNPOOLED`. A temporary one-column `walking_skeleton` table provides a real upgrade/downgrade check and is not a domain table. |
 | T04 deploy config (2026-10-19) | Render is configured in the dashboard, not a `render.yaml` (one fewer file; steps live in the README). API builds with `pip install .` on Python 3.12. Frontend reads the API address from build-time `VITE_API_URL`; API reads the allowed page origin from `FRONTEND_ORIGIN`. Production uses the Neon default branch, migrated once from a laptop with `DATABASE_URL_UNPOOLED`. |
+| Dev machine change (2026-10-19) | Development moves from the borrowed Intel Mac to an Ubuntu 24.04 laptop (i7, 15 GB RAM). Python stays pinned to 3.12 to match Render and `uv.lock`. `scripts/check-env.sh` supports Linux and macOS. T05 measures on this laptop instead of the Mac. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
@@ -131,9 +131,9 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 
 | Risk / open item | Handled in |
 |---|---|
-| Homebrew unusable on Intel Mac | T01 (official installers + uv) |
-| macOS 12 needs extra steps (uv, Node 22, older VS Code) | T01 (macOS version decides the path) |
-| PyTorch has no recent Intel Mac wheels; embedding stack may not install locally | T05 (spike) |
+| Homebrew unusable on Intel Mac | Closed 2026-10-19: development moved to an Ubuntu laptop |
+| macOS 12 needs extra steps (uv, Node 22, older VS Code) | Closed 2026-10-19: development moved to an Ubuntu laptop |
+| Embedding stack may not install locally (lower on Linux x86_64, which has current PyTorch wheels) | T05 (spike) |
 | Embedding model may not fit Render free RAM | T05 (spike) |
 | Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
 | PDF extraction quality on slide-exported PDFs | T07 |

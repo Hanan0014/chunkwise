@@ -1,6 +1,38 @@
-# Dev machine setup (borrowed 2017 Intel Mac, 8 GB RAM)
+# Dev machine setup
 
-Do these in order. Ticket 01 tracks them. This setup avoids Homebrew and Docker on purpose.
+Since 2026-10-19 development runs on an Ubuntu 24.04 laptop (Intel i7, 15 GB RAM). Use the
+Ubuntu section below. Sections 0 to 9 are the original steps for the borrowed 2017 Intel Mac
+(8 GB RAM), kept for reference. Sections 6 to 8 (accounts, verify, project commands) apply to
+both.
+
+## Ubuntu 24.04
+Docker may be installed on this laptop, but the project does not use it: Neon branches replace
+a local Postgres.
+```
+sudo apt install git curl
+git config --global user.name "Your Name"
+git config --global init.defaultBranch main
+git config --global user.email "you@example.com"
+ssh-keygen -t ed25519 -C "you@example.com"
+cat ~/.ssh/id_ed25519.pub        # paste into GitHub > Settings > SSH and GPG keys
+ssh -T git@github.com
+```
+Python 3.12 via uv (open a new terminal after installing):
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv python install 3.12
+```
+Node 22 LTS via nvm (open a new terminal after installing nvm; install command at github.com/nvm-sh/nvm):
+```
+nvm install 22
+node -v && npm -v
+```
+VS Code: `sudo snap install code --classic`, then install the seven extensions from section 5.
+Then do sections 6 to 8, starting with `bash scripts/check-env.sh`.
+
+---
+
+Original Mac steps follow. Do these in order. Ticket 01 tracks them. This setup avoids Homebrew and Docker on purpose.
 
 ## 0. Why no Homebrew, no Docker, Python 3.12
 - Homebrew's macOS installer now aborts on Intel Macs, and Intel is moving to unsupported (no new binary packages) from September 2026. Use official installers.

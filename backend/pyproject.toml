@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "chunkwise-backend"
 version = "0.1.0"
 description = "Chunkwise: upload a PDF, get an MCQ quiz"
-# Pinned to 3.12: PyTorch's last macOS Intel wheels stop at Python 3.12.
+# Pinned to 3.12 to match the Render deploy and uv.lock (see plan.md decisions log).
 requires-python = ">=3.12,<3.13"
 # Only what ticket 03 needs. Later tickets add dependencies when they need them
 # (the embedding library is decided in ticket 05).

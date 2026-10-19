@@ -37,3 +37,12 @@ A dev machine that can run the backend, the frontend and the tests, plus the acc
 - Memory baseline: 174Gi
 - Free disk (checked 2026-09-28): 173Gi
 - Verification: environment check passed (6 OK, 0 MISSING); Python 3.12.14. Homebrew is installed but was not used for this project setup. GitHub private repo and local machine checks verified; Neon branches/vector extension and Render/Groq accounts confirmed by owner, not independently inspected.
+
+## New dev machine (2026-10-19)
+The notes above are for the borrowed Mac used for T01 to T03. Development moved to this laptop:
+- OS: Ubuntu 24.04.3 LTS
+- CPU: Intel Core i7-7820HQ, x86_64
+- RAM: 15 GB
+- Free disk (checked 2026-10-19): 391 GB
+- Tools: Python 3.12.3 (uv 0.13.1), Node v22.19.0 (nvm), npm 10.9.3, git 2.43.0, VS Code 1.142.0 (snap)
+- Verification: `bash scripts/check-env.sh` -> 6 OK, 0 MISSING. Docker is installed but not used by the project.

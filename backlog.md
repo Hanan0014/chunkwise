@@ -131,7 +131,7 @@ From a phone on mobile data, open the public frontend URL after 20+ minutes idle
 **Owner:** You  **Estimate:** about 3 hours  **Blocked by:** 04 Deploy the skeleton
 
 **Description (what it's for)**
-Decide how text embeddings run in dev and in production, with evidence, since PyTorch's last macOS-Intel wheels may not support the newest embedding libraries and Render free has little RAM.
+Decide how text embeddings run in dev (Ubuntu laptop since 2026-10-19) and in production, with evidence, since Render free has little RAM.
 
 **Constraints**
 - Time-boxed to 3 hours
@@ -139,13 +139,13 @@ Decide how text embeddings run in dev and in production, with evidence, since Py
 - Must fix a vector size, since ingest (item 8) depends on it
 
 **Acceptance criteria**
-- [ ] Decision logged with timing and memory numbers from both the Mac and Render
+- [ ] Decision logged with timing and memory numbers from both the dev laptop and Render
 - [ ] Vector size fixed
 - [ ] Dev/prod behaviour gap written down if one exists
 - [ ] Python still 3.12
 
 **Test gate — must pass before starting the next item**
-A 20-chunk sample embeds successfully with the chosen model on both the Mac and the deployed Render service, with time and peak memory recorded for each.
+A 20-chunk sample embeds successfully with the chosen model on both the dev laptop and the deployed Render service, with time and peak memory recorded for each.
 
 ---
 

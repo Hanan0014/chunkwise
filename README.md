@@ -3,7 +3,7 @@
 Upload a PDF, get an MCQ quiz generated from it. v1 is private (owner + about 10 classmates), free tiers only.
 
 ## Start here
-1. `SETUP.md`: set up the dev machine (no Homebrew, no Docker, on purpose).
+1. `SETUP.md`: set up the dev machine (Ubuntu; no Docker, on purpose).
 2. `plan.md`: scope, decisions, timeline, risks.
 3. `CLAUDE.md`: working agreement. Read before coding.
 4. `docs/ARCHITECTURE.md`: modules and seams.
@@ -72,7 +72,7 @@ uv run pytest
 uv run ruff check .
 ```
 
-On macOS 12 use the venv + pip path in `SETUP.md` instead of uv.
+Without uv, use the venv + pip path in `SETUP.md` (section 8, Path B).
 
 ## Quality tooling (ticket 02)
 ```

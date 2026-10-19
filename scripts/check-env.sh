@@ -16,12 +16,17 @@ check() {
 }
 
 echo "Machine"
-echo "  macOS  $(sw_vers -productVersion)   arch $(uname -m)"
-echo "  RAM    $(( $(sysctl -n hw.memsize) / 1073741824 )) GB   free disk $(df -h / | awk 'NR==2{print $4}')"
+if [ "$(uname -s)" = "Darwin" ]; then
+  echo "  macOS  $(sw_vers -productVersion)   arch $(uname -m)"
+  echo "  RAM    $(( $(sysctl -n hw.memsize) / 1073741824 )) GB   free disk $(df -h / | awk 'NR==2{print $4}')"
 
-major=$(sw_vers -productVersion | cut -d. -f1)
-if [ "$major" -lt 13 ]; then
-  echo "  NOTE   macOS below 13: use Python Path B and Node 22 LTS (see SETUP.md)"
+  major=$(sw_vers -productVersion | cut -d. -f1)
+  if [ "$major" -lt 13 ]; then
+    echo "  NOTE   macOS below 13: use Python Path B and Node 22 LTS (see SETUP.md)"
+  fi
+else
+  echo "  OS     $(. /etc/os-release && echo "$PRETTY_NAME")   arch $(uname -m)"
+  echo "  RAM    $(free -h | awk '/^Mem/{print $2}')   free disk $(df -h ~ | awk 'NR==2{print $4}')"
 fi
 
 echo "Tools"
