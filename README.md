@@ -64,6 +64,26 @@ branch (not `dev` or `test`).
    into the API's `FRONTEND_ORIGIN` and redeploy the API.
 4. Open `<api>/health`, then the static site. Both rows should show `ok`.
 
+## Accounts (ticket 06)
+
+Students sign up with an invite code. The API needs `JWT_SECRET` (a long random string) in
+`backend/.env` locally and in the Render dashboard for production. Generate one with:
+
+```
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Create the `users` and `invite_codes` tables with `uv run alembic upgrade head` (from `backend/`,
+with `DATABASE_URL_UNPOOLED` pointing at the target branch). Then, with `DATABASE_URL` pointing at
+the same branch, create and check invite codes:
+
+```
+uv run python -m app.accounts.cli create-invite --uses 10
+uv run python -m app.accounts.cli list-invites
+```
+
+`GET /me` is the first protected route: it returns 401 without a valid token.
+
 ## Quality commands
 
 ```
