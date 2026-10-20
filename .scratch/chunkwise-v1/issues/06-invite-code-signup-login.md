@@ -34,5 +34,5 @@ A student signs up with an invite code, logs in and stays logged in, and every n
 - Server logs show only method, path and status: no password or token.
 - Owner browser test: signed up with the real invite code, stayed signed in, logged out and back in.
 - Found during the run: PR #1 had merged the T05 spike into `main`, exposing `/spike/*` publicly; reverted (`d0c72eb`) before T06 was deployed.
-- Known gap: no "forgot password". The owner resets a password manually (README snippet pending); recorded in the plan's open items.
+- Known gap: no "forgot password". The owner resets a password manually against the database; recorded in the plan's open items.
 
