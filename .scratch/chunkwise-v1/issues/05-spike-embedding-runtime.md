@@ -1,6 +1,6 @@
 # 05 · Spike: embedding runtime
 
-Status: complete (pending Render switch back to main)
+Status: complete
 Owner: You (done by the agent at the owner's request, 2026-10-20)
 Estimate: about 3 hours
 
@@ -54,7 +54,7 @@ Work on branch `t05-embedding-spike`. Spike code is throwaway: it never merges t
 - [x] Deploy it (point the Render API at this branch temporarily, or deploy briefly and remove)
 - [x] Record time, peak memory and the Render metrics graph; record an out-of-memory kill if it happens (time and memory from the endpoint; Render metrics graph not captured; no out-of-memory kill)
 - [x] Record the extra cold-start time and how the model files reach Render (build time or first use)
-- [ ] Remove the endpoint and point Render back at `main`; confirm `/health` is ok
+- [x] Remove the endpoint and point Render back at `main`; confirm `/health` is ok (2026-10-20: `/spike/memory` returns 404, `/health` ok)
 
 **5. Hosted fallback (only if A and B both fail)**
 - [x] One hosted free option: latency for 20 chunks, rate limits, privacy note (lecture text leaves the system)
