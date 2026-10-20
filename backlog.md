@@ -139,10 +139,10 @@ Decide how text embeddings run in dev (Ubuntu laptop since 2026-10-19) and in pr
 - Must fix a vector size, since ingest (item 8) depends on it
 
 **Acceptance criteria**
-- [ ] Decision logged with timing and memory numbers from both the dev laptop and Render
-- [ ] Vector size fixed
-- [ ] Dev/prod behaviour gap written down if one exists
-- [ ] Python still 3.12
+- [x] Decision logged with timing and memory numbers from both the dev laptop and Render
+- [x] Vector size fixed
+- [x] Dev/prod behaviour gap written down if one exists
+- [x] Python still 3.12
 
 **Test gate — must pass before starting the next item**
 A 20-chunk sample embeds successfully with the chosen model on both the dev laptop and the deployed Render service, with time and peak memory recorded for each.
