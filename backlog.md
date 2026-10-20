@@ -161,10 +161,10 @@ A student signs up with an invite code, logs in, stays logged in, and every non-
 - No password or token ever appears in logs
 
 **Acceptance criteria**
-- [ ] Passwords are stored hashed
-- [ ] Tokens expire
-- [ ] Invite codes have use limits
-- [ ] No password or token appears in logs
+- [x] Passwords are stored hashed
+- [x] Tokens expire
+- [x] Invite codes have use limits
+- [x] No password or token appears in logs
 
 **Test gate — must pass before starting the next item**
 Automated tests pass for: bad code, used-up code, duplicate email, wrong password, expired token, and the happy path. Manual: an anonymous call to a protected route is rejected.

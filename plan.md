@@ -143,4 +143,5 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
 | Neon 0.5 GB storage cap | T16 (7-day delete) |
 | Render cold start: measured 38.8 s for the first `/health` after an overnight idle, 0.85 s warm (T04, 2026-10-20; includes Neon compute resume) | T04 (landing note), T17 (feedback) |
+| No self-service password reset in v1 (found in T06): the owner resets passwords manually against the database | Open: add an owner `set-password` CLI command if classmates need it |
 | Lecture PDFs are copyrighted | Golden files git-ignored; notice at upload (T16) |
