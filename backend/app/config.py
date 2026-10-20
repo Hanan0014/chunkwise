@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
     database_url_unpooled: str | None = None
     frontend_origin: str = "http://127.0.0.1:5173"
+    jwt_secret: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
