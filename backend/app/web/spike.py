@@ -1,12 +1,13 @@
 """T05 spike: temporary endpoints to measure the embedder on Render. Never merge to main."""
 
+import os
 import time
 from pathlib import Path
 
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/spike")
-_model = None
+_models: dict = {}  # (model name, threads) -> loaded model
 
 
 def _memory_mb() -> dict[str, int]:
@@ -19,22 +20,25 @@ def _memory_mb() -> dict[str, int]:
 
 @router.get("/memory")
 def memory() -> dict:
-    return {"model_loaded": _model is not None, **_memory_mb()}
+    return {"models_loaded": [str(k) for k in _models], "cpu_count": os.cpu_count(), **_memory_mb()}
 
 
 @router.post("/embed")
-def embed(texts: list[str]) -> dict:
-    global _model
+def embed(
+    texts: list[str], model: str = "BAAI/bge-small-en-v1.5", threads: int | None = None
+) -> dict:
     load_s = 0.0
-    if _model is None:
+    if (model, threads) not in _models:
         from fastembed import TextEmbedding
 
         t0 = time.perf_counter()
-        _model = TextEmbedding("BAAI/bge-small-en-v1.5")  # downloads on first use
+        _models[(model, threads)] = TextEmbedding(model, threads=threads)  # downloads on first use
         load_s = time.perf_counter() - t0
     t0 = time.perf_counter()
-    vectors = list(_model.embed(texts, batch_size=1))
+    vectors = list(_models[(model, threads)].embed(texts, batch_size=1))
     return {
+        "model": model,
+        "threads": threads,
         "load_s": round(load_s, 2),
         "embed_s": round(time.perf_counter() - t0, 2),
         "count": len(vectors),
