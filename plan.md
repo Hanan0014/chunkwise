@@ -69,6 +69,7 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | T03 database wiring (2026-09-28) | Application queries use pooled `DATABASE_URL`; Alembic requires direct `DATABASE_URL_UNPOOLED`. A temporary one-column `walking_skeleton` table provides a real upgrade/downgrade check and is not a domain table. |
 | T04 deploy config (2026-10-19) | Render is configured in the dashboard, not a `render.yaml` (one fewer file; steps live in the README). API builds with `pip install .` on Python 3.12. Frontend reads the API address from build-time `VITE_API_URL`; API reads the allowed page origin from `FRONTEND_ORIGIN`. Production uses the Neon default branch, migrated once from a laptop with `DATABASE_URL_UNPOOLED`. |
 | Dev machine change (2026-10-19) | Development moves from the borrowed Intel Mac to an Ubuntu 24.04 laptop (i7, 15 GB RAM). Python stays pinned to 3.12 to match Render and `uv.lock`. `scripts/check-env.sh` supports Linux and macOS. T05 measures on this laptop instead of the Mac. |
+| Embedder (T05, 2026-10-20) | `BAAI/bge-small-en-v1.5`, 384 dimensions, max 512 input tokens, via fastembed (ONNX) in the API process with 1 thread and batch size 1, in dev and prod. Render free: 343 MB peak, 14.5 s per 20 chunks (misses the 10 s criterion; accepted for retrieval quality, $0 and privacy). Rejected: PyTorch (750 MB), MiniLM (weaker retrieval), Voyage (3 requests/min without a card, text leaves the system). Numbers in T05. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
@@ -133,10 +134,10 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 |---|---|
 | Homebrew unusable on Intel Mac | Closed 2026-10-19: development moved to an Ubuntu laptop |
 | macOS 12 needs extra steps (uv, Node 22, older VS Code) | Closed 2026-10-19: development moved to an Ubuntu laptop |
-| Embedding stack may not install locally (lower on Linux x86_64, which has current PyTorch wheels) | T05 (spike) |
-| Embedding model may not fit Render free RAM | T05 (spike) |
+| Embedding stack may not install locally | Closed by T05: fastembed installs on Python 3.12 (laptop and Render) |
+| Embedding model may not fit Render free RAM | Closed by T05: 343 MB peak of 512 MB. Remaining: embedding is slow on Render (about 30-45 s per 20-page PDF); T10 measures upload-to-quiz |
 | Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
-| PDF extraction quality on slide-exported PDFs | T07 |
+| PDF extraction quality on slide-exported PDFs; most sampled lecture PDFs are scans with no text (found in T05) | T07 |
 | Which Groq model gives valid JSON and best quality | T10 (comparison) |
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
 | Neon 0.5 GB storage cap | T16 (7-day delete) |
