@@ -140,5 +140,5 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Which Groq model gives valid JSON and best quality | T10 (comparison) |
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
 | Neon 0.5 GB storage cap | T16 (7-day delete) |
-| Render cold start (about 1 min) | T04 (landing note), T17 (feedback) |
+| Render cold start: measured 38.8 s for the first `/health` after an overnight idle, 0.85 s warm (T04, 2026-10-20; includes Neon compute resume) | T04 (landing note), T17 (feedback) |
 | Lecture PDFs are copyrighted | Golden files git-ignored; notice at upload (T16) |

@@ -117,10 +117,10 @@ The same skeleton live on the internet: API on Render free, database on Neon, fr
 - Render free cold-starts after 15 idle minutes; this must be visible to the user, not hidden
 
 **Acceptance criteria**
-- [ ] Public page works from another device (a phone)
-- [ ] Secrets exist only in dashboards
-- [ ] Cold-start time measured and recorded in plan.md's risk table
-- [ ] Deploy steps written in the README
+- [x] Public page works from another device (a phone)
+- [x] Secrets exist only in dashboards
+- [x] Cold-start time measured and recorded in plan.md's risk table
+- [x] Deploy steps written in the README
 
 **Test gate — must pass before starting the next item**
 From a phone on mobile data, open the public frontend URL after 20+ minutes idle and confirm it recovers and shows API ok / DB ok within about a minute.
