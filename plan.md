@@ -76,6 +76,10 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | Scanned PDFs (T07, 2026-10-29) | A page "has no text" when pypdf's text is empty after stripping whitespace. Reject the upload when more than half its pages have no text; otherwise accept and keep empty pages with blank text so T08 skips them. Picture-only slides are normal (`L9` has 7 of 54). |
 | Document storage (T07, 2026-10-29) | Keep the text of each page in Postgres, not the PDF file (Render's disk is wiped on restart; Neon free has 0.5 GB). A document belongs to one user; any other user gets 404, never 403, so ids leak nothing. |
 | T07 ownership (2026-10-29) | The owner asked the agent to write the parsing code for T07 too, explaining each step. |
+| Chunking (T08, 2026-10-29) | Page-aware: a chunk never crosses a page, so each chunk has exactly one page number. Each page's text is split into word windows of at most 200 words with 40 words of overlap (parameters; T09 tunes them by retrieval hit rate). 200 words is about 270 tokens, under bge's 512-token input limit. Pages with no text are skipped. |
+| Ingest jobs (T08, 2026-10-29) | Run with FastAPI `BackgroundTasks` inside the API process, one at a time (a process-wide lock) so two embeddings never share Render's 512 MB. Status in Postgres: queued -> processing -> ready, or failed with a reason. On startup, queued and processing jobs are marked failed ("server restarted"), because the in-memory queue is lost on restart. Re-running a document replaces its chunks in one transaction, so ingestion is idempotent. Documents uploaded in T07 (status "uploaded") are marked failed by the migration and must be uploaded again. |
+| Vector storage (T08, 2026-10-29) | `chunks` table with `vector(384)` and an HNSW index for cosine distance; the migration enables the `vector` extension if missing. Embedder seam: `embed(texts) -> vectors`; adapters: fastembed (production, loaded on first use) and a deterministic fake (tests). |
+| T08 ownership (2026-10-29) | The owner asked the agent to write T08 too, explaining each step. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
@@ -144,7 +148,8 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Embedding model may not fit Render free RAM | Closed by T05: 343 MB peak of 512 MB. Remaining: embedding is slow on Render (about 30-45 s per 20-page PDF); T10 measures upload-to-quiz |
 | Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
 | PDF extraction quality on slide-exported PDFs; most sampled lecture PDFs are scans with no text (found in T05) | Closed by T07: the HCI decks are text-based and pypdf reads them correctly |
-| Ingest time for 150-page PDFs (page limit raised in T07) | T08 measures; T10 measures upload-to-quiz |
+| Ingest time for 150-page PDFs (page limit raised in T07) | T08 measured on the laptop: 89 pages in 22 s; Render pending. T10 measures upload-to-quiz |
+| The model downloads from Hugging Face on first use after every Render restart; a stalled download keeps the job `processing` (and blocks later jobs) until the server restarts (found in T08) | Watch on Render; if it happens, add a download timeout or bake the model into the build |
 | Which Groq model gives valid JSON and best quality | T10 (comparison) |
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
 | Neon 0.5 GB storage cap | T16 (7-day delete) |
