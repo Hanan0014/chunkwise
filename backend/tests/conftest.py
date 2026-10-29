@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 
 import pytest
+from fakes.embedder import FakeEmbedder
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -9,9 +10,10 @@ from sqlalchemy.pool import StaticPool
 import app.accounts.models  # noqa: F401  (registers the accounts tables on Base)
 import app.ingest.models  # noqa: F401  (registers the document tables on Base)
 from app.config import get_settings
+from app.db import session as db_session
 from app.db.base import Base
-from app.db.session import get_db_session
 from app.main import app
+from app.web.documents import get_embedder
 
 
 @pytest.fixture(autouse=True)
@@ -22,13 +24,15 @@ def jwt_secret(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
-@pytest.fixture
-def engine():
+@pytest.fixture(autouse=True)
+def engine(monkeypatch: pytest.MonkeyPatch):
     # One shared in-memory SQLite database per test; StaticPool keeps it alive across sessions.
+    # Every session the app opens uses it, so no test can reach a real database.
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(engine)
+    monkeypatch.setattr(db_session, "get_engine", lambda: engine)
     yield engine
     engine.dispose()
 
@@ -40,17 +44,13 @@ def session(engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(engine) -> Iterator[TestClient]:
-    def override_get_db_session() -> Iterator[Session]:
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_db_session] = override_get_db_session
+def client() -> Iterator[TestClient]:
+    app.dependency_overrides[get_embedder] = FakeEmbedder
     try:
         with TestClient(app) as client:
             yield client
     finally:
-        app.dependency_overrides.pop(get_db_session, None)
+        app.dependency_overrides.pop(get_embedder, None)
 
 
 @pytest.fixture

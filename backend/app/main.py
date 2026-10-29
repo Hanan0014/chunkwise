@@ -1,14 +1,27 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import ingest
 from app.config import get_settings
+from app.db.session import new_session
 from app.web.auth import router as auth_router
 from app.web.documents import router as documents_router
 from app.web.routes import router
 
 settings = get_settings()
 
-app = FastAPI(title="Chunkwise API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    with new_session() as session:
+        ingest.fail_interrupted_jobs(session)  # jobs cut off by a restart must not look stuck
+    yield
+
+
+app = FastAPI(title="Chunkwise API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],

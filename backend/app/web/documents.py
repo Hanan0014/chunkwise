@@ -1,9 +1,13 @@
 from datetime import datetime
+from functools import lru_cache
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
 from app import ingest
+from app.adapters.embedder import Embedder, FastembedEmbedder
+from app.db.session import new_session
 from app.web.auth import CurrentAccount, DbSession
 
 router = APIRouter()
@@ -35,12 +39,29 @@ class DocumentResponse(BaseModel):
     filename: str
     page_count: int
     status: str
+    error: str | None
     created_at: datetime
+
+
+@lru_cache
+def get_embedder() -> Embedder:
+    """One model per process; tests replace it with a fake."""
+    return FastembedEmbedder()
+
+
+def _process_in_background(document_id: int, embedder: Embedder) -> None:
+    # The request's session is closed by now, so the job opens its own.
+    with new_session() as session:
+        ingest.process_document(session, document_id, embedder)
 
 
 @router.post("/documents", status_code=status.HTTP_201_CREATED)
 def upload_document(
-    file: UploadFile, account: CurrentAccount, session: DbSession
+    file: UploadFile,
+    account: CurrentAccount,
+    session: DbSession,
+    jobs: BackgroundTasks,
+    embedder: Annotated[Embedder, Depends(get_embedder)],
 ) -> DocumentResponse:
     data = file.file.read(ingest.MAX_BYTES + 1)  # one byte over is enough to know it is too large
     try:
@@ -48,6 +69,7 @@ def upload_document(
     except tuple(_UPLOAD_ERRORS) as exc:
         code, message = _UPLOAD_ERRORS[type(exc)]
         raise HTTPException(status_code=code, detail=message) from exc
+    jobs.add_task(_process_in_background, document.id, embedder)  # runs after the response is sent
     return DocumentResponse(**document.__dict__)
 
 

@@ -24,6 +24,10 @@ def get_engine() -> Engine:
     return create_engine(sqlalchemy_url(database_url), pool_pre_ping=True)
 
 
+def new_session() -> Session:
+    return Session(get_engine())
+
+
 def get_db_session() -> Generator[Session, None, None]:
-    with Session(get_engine()) as session:
+    with new_session() as session:
         yield session

@@ -17,7 +17,7 @@ def test_upload_keeps_the_text_of_each_page(session: Session, make_pdf) -> None:
 
     document = ingest.add_document(session, owner, "notes.pdf", make_pdf(["Alpha", "", "Gamma"]))
 
-    assert (document.filename, document.page_count, document.status) == ("notes.pdf", 3, "uploaded")
+    assert (document.filename, document.page_count, document.status) == ("notes.pdf", 3, "queued")
     assert ingest.read_pages(session, owner, document.id) == ["Alpha", "", "Gamma"]
     assert ingest.list_documents(session, owner) == [document]
 

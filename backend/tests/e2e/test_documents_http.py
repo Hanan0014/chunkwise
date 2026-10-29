@@ -29,10 +29,10 @@ def test_uploaded_pdf_appears_in_the_owners_library_only(
     upload = _upload(client, alice, "notes.pdf", make_pdf(["Alpha", "Beta"]))
 
     assert upload.status_code == 201
-    assert upload.json()["filename"] == "notes.pdf"
-    library = client.get("/documents", headers=alice).json()
+    assert (upload.json()["filename"], upload.json()["status"]) == ("notes.pdf", "queued")
+    library = client.get("/documents", headers=alice).json()  # the background job has run
     assert [(d["filename"], d["page_count"], d["status"]) for d in library] == [
-        ("notes.pdf", 2, "uploaded")
+        ("notes.pdf", 2, "ready")
     ]
     assert client.get("/documents", headers=bob).json() == []
 
