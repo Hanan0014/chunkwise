@@ -99,7 +99,11 @@ h1 span { color: #718c73; }
 .library-upload { position: relative; text-align: center; }
 .library-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .library-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #edf0ea; }
-.library-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid #edf0ea; }
+.library-item { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 8px 0; border-bottom: 1px solid #edf0ea; }
+.library-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .library-name { overflow: hidden; color: #4e5c52; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .library-meta { flex-shrink: 0; color: #9aa29c; font-family: "DM Mono", monospace; font-size: 11px; }
+.library-meta.ready { color: #528659; }
+.library-meta.failed { color: #b05449; }
+.library-error { margin: 4px 0 0; }
 .library-empty { margin: 0; color: #9aa29c; font-size: 13px; }
