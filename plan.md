@@ -148,7 +148,7 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Embedding model may not fit Render free RAM | Closed by T05: 343 MB peak of 512 MB. Remaining: embedding is slow on Render (about 30-45 s per 20-page PDF); T10 measures upload-to-quiz |
 | Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
 | PDF extraction quality on slide-exported PDFs; most sampled lecture PDFs are scans with no text (found in T05) | Closed by T07: the HCI decks are text-based and pypdf reads them correctly |
-| Ingest time for 150-page PDFs (page limit raised in T07) | T08 measured on the laptop: 89 pages in 22 s; Render pending. T10 measures upload-to-quiz |
+| Ingest time for 150-page PDFs (page limit raised in T07) | T08 measured: laptop 89 pages in 22 s; Render 46 pages in about 30 s (so a 150-page deck may take about 1.5-2 min). T10 measures upload-to-quiz |
 | The model downloads from Hugging Face on first use after every Render restart; a stalled download keeps the job `processing` (and blocks later jobs) until the server restarts (found in T08) | Watch on Render; if it happens, add a download timeout or bake the model into the build |
 | Which Groq model gives valid JSON and best quality | T10 (comparison) |
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |

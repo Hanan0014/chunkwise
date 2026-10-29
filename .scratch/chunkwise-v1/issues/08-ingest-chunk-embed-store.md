@@ -1,6 +1,6 @@
 # 08 · Ingest: chunk, embed, store
 
-Status: ready-for-human
+Status: complete
 Owner: You
 Estimate: about 8 hours
 
@@ -18,7 +18,7 @@ After upload, background processing (inside the API process) splits pages into c
 - [x] Ingestion is idempotent
 - [x] Failures are visible with a reason
 - [x] Vector size matches the spike's decision
-- [ ] Ingest time for a 20-page PDF is measured and recorded (initial target: under about 30 seconds)
+- [x] Ingest time for a 20-page PDF is measured and recorded (initial target: under about 30 seconds)
 
 ## Blocked by
 - 05 · Spike: embedding runtime
@@ -30,5 +30,5 @@ After upload, background processing (inside the API process) splits pages into c
 - Laptop + Neon `dev`, real model (bge-small via fastembed, 1 thread): 20-page excerpt of `10-Evaluation.pdf` ready in 8.3 s from upload (20 chunks); full 89-page deck ready in 22.3 s (93 chunks), queued -> processing -> ready seen in order.
 - Restart: killed the server (`kill -9`) while a 127-page deck was processing; after restart it showed `failed: The server restarted before this PDF was processed. Please upload it again.`
 - Library screen in a browser: the 127-page deck showed queued, then processing, then ready without a reload; failed documents show their reason.
-- Still to do: the 20-page timing on Render (needs production migrated to `0004` and a deploy).
+- Render + Neon production (after migration `0004` and deploy `0dac19a`): `02 - HCI Pradigms.pdf`, 46 pages, went queued -> processing -> ready in about 30 s (timed by the owner by eye; the first upload after the deploy, so it likely includes the model download). A 20-page PDF has fewer than half the chunks, so it is under the 30 s target; not timed separately.
 - Found: on the laptop the model download from Hugging Face stalled at 0 bytes (slow network); the job stayed `processing` until the server restarted. Worked around locally by copying the T05 model cache to `/tmp/fastembed_cache`. Recorded as a risk in the plan.

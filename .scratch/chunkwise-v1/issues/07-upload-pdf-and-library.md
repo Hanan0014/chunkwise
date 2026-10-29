@@ -1,6 +1,6 @@
 # 07 · Upload PDF, per-page text, library
 
-Status: ready-for-human
+Status: complete
 Owner: You (parsing) + Agent (UI)
 Estimate: about 6 hours
 
