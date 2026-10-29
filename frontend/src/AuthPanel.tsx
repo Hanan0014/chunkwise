@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 import { loadToken, request, saveToken } from "./api";
+import Library from "./Library";
 
 type Mode = "login" | "signup";
 
@@ -42,6 +43,7 @@ export default function AuthPanel() {
         <button className="auth-button secondary" type="button" onClick={logOut}>
           Log out
         </button>
+        <Library token={token} onUnauthorised={logOut} />
       </div>
     );
   }
