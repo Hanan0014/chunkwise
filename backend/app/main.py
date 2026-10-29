@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.web.auth import router as auth_router
+from app.web.documents import router as documents_router
 from app.web.routes import router
 
 settings = get_settings()
@@ -16,3 +17,4 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(documents_router)
