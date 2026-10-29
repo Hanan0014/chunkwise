@@ -27,3 +27,6 @@ backend/evals/golden/*.pptx
 
 # Python build metadata
 *.egg-info/
+
+# Local lecture PDFs (copyrighted)
+HCI Test slide/

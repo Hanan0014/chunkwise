@@ -56,7 +56,7 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 |---|---|
 | Quiz format | 10 MCQs, 4 options, 1 correct, one-line explanation, source page, difficulty tag |
 | Difficulty | Student picks Easy / Medium / Hard. Easy = recall/recognize, Medium = understand/apply, Hard = analyze/evaluate (master's-level reasoning) |
-| Input | Text-based PDF, max 20 pages, max 10 MB. Scanned PDFs rejected with a clear message |
+| Input | Text-based PDF, max 150 pages (raised from 20 in T07), max 10 MB. Scanned PDFs rejected with a clear message |
 | Auth | Invite-code signup, email + password, JWT |
 | Users | Owner + about 10 classmates |
 | Model | Groq free tier only. Users see a notice that PDFs go to a third-party free tier |
@@ -71,6 +71,11 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | Dev machine change (2026-10-19) | Development moves from the borrowed Intel Mac to an Ubuntu 24.04 laptop (i7, 15 GB RAM). Python stays pinned to 3.12 to match Render and `uv.lock`. `scripts/check-env.sh` supports Linux and macOS. T05 measures on this laptop instead of the Mac. |
 | Embedder (T05, 2026-10-20) | `BAAI/bge-small-en-v1.5`, 384 dimensions, max 512 input tokens, via fastembed (ONNX) in the API process with 1 thread and batch size 1, in dev and prod. Render free: 343 MB peak, 14.5 s per 20 chunks (misses the 10 s criterion; accepted for retrieval quality, $0 and privacy). Rejected: PyTorch (750 MB), MiniLM (weaker retrieval), Voyage (3 requests/min without a card, text leaves the system). Numbers in T05. |
 | Accounts (T06, 2026-10-20) | Passwords: Argon2id (`argon2-cffi`) at OWASP's minimum profile (19 MiB, 2 passes, 1 lane) to stay light on Render's 512 MB. Tokens: JWT HS256 (`PyJWT`), 7-day expiry, signed with `JWT_SECRET`; sent as `Authorization: Bearer`, kept in the page's `localStorage` because page and API are different sites on `onrender.com` (cookies would be third-party); logout deletes the token client-side. Invite codes: random, with `max_uses`, used count increased atomically. Owner creates codes with a CLI (`python -m app.accounts.cli`). Login errors never say whether the email exists. |
+| Page limit (T07, 2026-10-29) | Raised from 20 to 150 pages. Every real lecture deck sampled (11 HCI decks) has 46-127 pages, so 20 would reject all of them. Cost: embedding scales with pages (T05: about 14.5 s per 20 chunks on Render), so a 127-page deck may take minutes to ingest; T08 measures it. |
+| PDF parser (T07, 2026-10-29) | pypdf, kept. Evidence: compared with poppler `pdftotext` and the rendered page image on text notes (`is2205-questions` p3), code/diagram notes (`is2205-companion` p1) and a slide deck (`10-Evaluation` p20): same words, nothing missing. pypdf puts slide footers first and keeps the footer on every slide (a chunking concern for T08). Speed: 127 pages in 0.8 s, 50 MB peak memory. |
+| Scanned PDFs (T07, 2026-10-29) | A page "has no text" when pypdf's text is empty after stripping whitespace. Reject the upload when more than half its pages have no text; otherwise accept and keep empty pages with blank text so T08 skips them. Picture-only slides are normal (`L9` has 7 of 54). |
+| Document storage (T07, 2026-10-29) | Keep the text of each page in Postgres, not the PDF file (Render's disk is wiped on restart; Neon free has 0.5 GB). A document belongs to one user; any other user gets 404, never 403, so ids leak nothing. |
+| T07 ownership (2026-10-29) | The owner asked the agent to write the parsing code for T07 too, explaining each step. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
@@ -138,7 +143,8 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Embedding stack may not install locally | Closed by T05: fastembed installs on Python 3.12 (laptop and Render) |
 | Embedding model may not fit Render free RAM | Closed by T05: 343 MB peak of 512 MB. Remaining: embedding is slow on Render (about 30-45 s per 20-page PDF); T10 measures upload-to-quiz |
 | Chunk size and overlap unknown | T08/T09, decided by retrieval hit rate |
-| PDF extraction quality on slide-exported PDFs; most sampled lecture PDFs are scans with no text (found in T05) | T07 |
+| PDF extraction quality on slide-exported PDFs; most sampled lecture PDFs are scans with no text (found in T05) | Closed by T07: the HCI decks are text-based and pypdf reads them correctly |
+| Ingest time for 150-page PDFs (page limit raised in T07) | T08 measures; T10 measures upload-to-quiz |
 | Which Groq model gives valid JSON and best quality | T10 (comparison) |
 | Free-tier daily token cap is small (about 25 quizzes/day) | T10/T13 measure tokens, T16 sets allowances |
 | Neon 0.5 GB storage cap | T16 (7-day delete) |
