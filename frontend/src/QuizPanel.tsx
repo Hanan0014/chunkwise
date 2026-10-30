@@ -59,6 +59,12 @@ export default function QuizPanel({ documentId, token }: { documentId: number; t
         </button>
       </div>
       {quiz && <p className="library-meta">Level: {quiz.level}</p>}
+      {quiz && quiz.questions.length < 10 && (
+        <p className="library-hint">
+          This quiz has {quiz.questions.length} questions: the others were removed because the slides
+          did not support their answers.
+        </p>
+      )}
       {error && <p className="error-message">{error}</p>}
       {quiz && (
         <ol className="quiz-questions">
