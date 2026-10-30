@@ -1,0 +1,13 @@
+{
+  "metrics": {
+    "retrieval_hit_at_5": 1.0,
+    "retrieval_hit_at_1": 0.679,
+    "valid_rate": 0.968,
+    "grounded_rate": 0.961,
+    "level_tag_rate": 1.0,
+    "questions_per_quiz": 9.8,
+    "quizzes_failed": 0
+  },
+  "tolerance": 0.05,
+  "max_tokens": 60000
+}

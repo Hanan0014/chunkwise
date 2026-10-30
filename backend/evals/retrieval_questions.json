@@ -6,7 +6,6 @@
   {"pdf": "10-Evaluation.pdf", "question": "Why can't an A/B test tell you the reason users preferred one version?", "pages": [76]},
   {"pdf": "10-Evaluation.pdf", "question": "Which inspection method checks whether a first-time user can learn a task by exploring?", "pages": [47, 48]},
   {"pdf": "10-Evaluation.pdf", "question": "Which kind of evaluation predicts user performance with a model like GOMS instead of real participants?", "pages": [21]},
-
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What do the four letters of the PACT framework stand for?", "pages": [4, 9]},
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "How do physical differences between people affect the design of a system?", "pages": [12]},
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What makes an activity safety-critical, and what should the design do about it?", "pages": [24]},
@@ -14,11 +13,18 @@
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What are the steps for carrying out a hierarchical task analysis?", "pages": [43]},
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "In cognitive task analysis, what are goals, operators, methods and selection rules?", "pages": [48]},
   {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "Why do beginners and experienced users need different designs?", "pages": [17]},
-
   {"pdf": "L9 -Usability Heuristics.pdf", "question": "Which heuristic says users should always know what the system is doing through timely feedback?", "pages": [5, 6]},
   {"pdf": "L9 -Usability Heuristics.pdf", "question": "Why should an interface use the user's own words instead of technical system terms?", "pages": [12, 13]},
   {"pdf": "L9 -Usability Heuristics.pdf", "question": "What should a user be able to do after choosing a function by mistake?", "pages": [17, 18]},
   {"pdf": "L9 -Usability Heuristics.pdf", "question": "How should a good error message be written so the user can fix the problem?", "pages": [44, 45]},
   {"pdf": "L9 -Usability Heuristics.pdf", "question": "Why is it better to show options on screen than make users remember them?", "pages": [30, 31]},
-  {"pdf": "L9 -Usability Heuristics.pdf", "question": "What are accelerators and how do they help expert users?", "pages": [35, 36]}
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "What are accelerators and how do they help expert users?", "pages": [35, 36]},
+  {"pdf": "is2205-questions.pdf", "question": "How does Kotlin's Elvis operator deal with a value that might be null?", "pages": [2]},
+  {"pdf": "is2205-questions.pdf", "question": "Which Activity callback usually inflates the layout with setContentView?", "pages": [3]},
+  {"pdf": "is2205-questions.pdf", "question": "What replaces LinearLayout and FrameLayout when you build screens with Jetpack Compose?", "pages": [4]},
+  {"pdf": "is2205-questions.pdf", "question": "How do broadcast receivers follow the publish-subscribe pattern?", "pages": [5]},
+  {"pdf": "is2205-companion.pdf", "question": "Which resource folder holds the app's launcher icon?", "pages": [3]},
+  {"pdf": "is2205-companion.pdf", "question": "What is R in an Android project and how do you use it to reach a resource?", "pages": [4]},
+  {"pdf": "is2205-companion.pdf", "question": "What is the difference between the test and androidTest folders?", "pages": [5]},
+  {"pdf": "is2205-companion.pdf", "question": "What does the manifests folder contain and why does Android need it?", "pages": [2]}
 ]

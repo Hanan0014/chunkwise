@@ -1,0 +1,37 @@
+[
+  {
+    "pdf": "is2205-questions.pdf",
+    "subject": "Mobile application development (IS2205)",
+    "pages": 5,
+    "bytes": 37350,
+    "sha256": "ddbddc9a6b6adcb3f0d445165ba48e72a7d93f171daad844ffb2077faf54594d"
+  },
+  {
+    "pdf": "is2205-companion.pdf",
+    "subject": "Mobile application development (IS2205)",
+    "pages": 5,
+    "bytes": 40825,
+    "sha256": "cece11fd56a2884d3b3473c35fdfe770bdcdb44104e100ba9e2be002e603d2b2"
+  },
+  {
+    "pdf": "10-Evaluation.pdf",
+    "subject": "Human-computer interaction",
+    "pages": 89,
+    "bytes": 619632,
+    "sha256": "b27c72e8e529088927cdf90cfcb00f29a65fe7e783deaa1be9a48cf579b6a5cf"
+  },
+  {
+    "pdf": "07- PACT Analysis and Task Analysis.pdf",
+    "subject": "Human-computer interaction",
+    "pages": 52,
+    "bytes": 713726,
+    "sha256": "7a4eef2638df80a72a108ca9e8138964de1c48ed975053e39badc3528036eeb1"
+  },
+  {
+    "pdf": "L9 -Usability Heuristics.pdf",
+    "subject": "Human-computer interaction",
+    "pages": 54,
+    "bytes": 2440273,
+    "sha256": "d85733d6be6ecb9bed00025eb3fc4b0ecfdfc407a3e8055b598554269701db8b"
+  }
+]
