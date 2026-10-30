@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from fakes.embedder import FakeEmbedder
+from fakes.llm import FakeLLM
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
@@ -10,11 +11,13 @@ from sqlalchemy.pool import NullPool, StaticPool
 
 import app.accounts.models  # noqa: F401  (registers the accounts tables on Base)
 import app.ingest.models  # noqa: F401  (registers the document tables on Base)
+import app.quiz.models  # noqa: F401  (registers the quiz tables on Base)
 from app.config import get_settings
 from app.db import session as db_session
 from app.db.base import Base
 from app.main import app
 from app.web.documents import get_embedder
+from app.web.quizzes import get_llm
 
 
 @pytest.fixture(autouse=True)
@@ -74,11 +77,13 @@ def session(engine) -> Iterator[Session]:
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     app.dependency_overrides[get_embedder] = FakeEmbedder
+    app.dependency_overrides[get_llm] = FakeLLM
     try:
         with TestClient(app) as client:
             yield client
     finally:
         app.dependency_overrides.pop(get_embedder, None)
+        app.dependency_overrides.pop(get_llm, None)
 
 
 @pytest.fixture

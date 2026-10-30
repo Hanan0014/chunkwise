@@ -8,42 +8,24 @@ TEST_DATABASE_URL (search uses pgvector). Works in a throwaway schema that is dr
 """
 
 import json
-import secrets
 import sys
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
+from throwaway_db import throwaway_schema
 
 from app import ingest, retrieval
 from app.accounts.models import User
 from app.adapters.embedder import FastembedEmbedder
-from app.config import get_settings
-from app.db.base import Base
-from app.db.session import sqlalchemy_url
 
 EVALS = Path(__file__).parent
 K = 5
 
 
 def main(max_words: int, overlap_words: int) -> None:
-    url = get_settings().test_database_url
-    if not url:
-        sys.exit("Set TEST_DATABASE_URL (a Neon test branch): search needs pgvector.")
-    schema = f"eval_{secrets.token_hex(6)}"
-    # Every statement names the schema itself, so nothing touches the real tables.
-    engine = create_engine(sqlalchemy_url(url), poolclass=NullPool).execution_options(
-        schema_translate_map={None: schema}
-    )
-    with engine.begin() as connection:
-        connection.execute(text(f"CREATE SCHEMA {schema}"))
-    try:
-        Base.metadata.create_all(engine)
+    with throwaway_schema() as engine:
         _measure(engine, max_words, overlap_words)
-    finally:
-        with engine.begin() as connection:
-            connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
 
 
 def _measure(engine: Engine, max_words: int, overlap_words: int) -> None:

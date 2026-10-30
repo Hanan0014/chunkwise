@@ -30,3 +30,6 @@ backend/evals/golden/*.pptx
 
 # Local lecture PDFs (copyrighted)
 HCI Test slide/
+
+# Eval outputs quote lecture content
+backend/evals/output/

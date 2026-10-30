@@ -1,0 +1,294 @@
+"""Quiz module: generate a quiz for a document, read it back.
+
+Section choice, prompts, structured-output validation, retries, shuffling and storage are hidden
+in here. The LLM client is passed in (Groq in production, a fake in tests).
+"""
+
+import json
+import random
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import retrieval
+from app.adapters.llm import BadOutput, LLMClient, LLMReply, LLMUnavailable, RateLimited
+from app.ingest.models import Document
+from app.quiz.models import Quiz, QuizQuestion
+
+LEVEL = "medium"
+QUESTIONS_PER_QUIZ = 10
+QUESTIONS_PER_CALL = 5  # two calls of five keep each call under about 4k tokens
+MAX_ATTEMPTS = 3  # tries per call while the replies are malformed
+SPARE_QUESTIONS = 1  # asked for on top of what is missing; far cheaper than a retry
+MAX_RATE_LIMIT_WAITS = 3
+MAX_WAIT_SECONDS = 30
+
+SYSTEM_PROMPT = (
+    "You write multiple-choice questions for university students. Use only the lecture "
+    "excerpts you are given, never outside knowledge. Reply with JSON only."
+)
+
+PROMPT = """Write {count} multiple-choice questions at Medium level: they test understanding and \
+applying ideas, not copying a sentence word for word.
+
+Rules for every question:
+- It can be answered from the excerpts alone.
+- Exactly 4 options. Exactly one is correct; the other three are plausible but wrong according to \
+the excerpts.
+- "correct_option" is the index (0 to 3) of the correct option.
+- "explanation" is one sentence saying why the correct option is right, based on the excerpts.
+- "source_page" is the page number of the excerpt that answers it.
+- Each question tests a different idea.
+- Write the question and explanation as a lecturer would: never mention page numbers, "the \
+excerpt", "the slide" or "the material".
+
+Reply in exactly this JSON shape:
+{{"questions": [{{"question": "...", "options": ["...", "...", "...", "..."], \
+"correct_option": 0, "explanation": "...", "source_page": 1}}]}}
+
+Excerpts:
+{excerpts}"""
+
+
+class QuizError(Exception):
+    """Base class for every error this module raises."""
+
+
+class DocumentNotFound(QuizError):
+    pass
+
+
+class DocumentNotReady(QuizError):
+    pass
+
+
+class QuizNotFound(QuizError):
+    pass
+
+
+class QuizGenerationFailed(QuizError):
+    """The message is safe to show to the student."""
+
+
+@dataclass(frozen=True)
+class Question:
+    question: str
+    options: tuple[str, ...]
+    correct_option: int
+    explanation: str
+    source_page: int
+
+
+@dataclass(frozen=True)
+class QuizView:
+    id: int
+    document_id: int
+    level: str
+    model: str
+    llm_calls: int
+    prompt_tokens: int
+    completion_tokens: int
+    created_at: datetime
+    questions: tuple[Question, ...]
+
+
+def generate_quiz(
+    session: Session,
+    owner_id: int,
+    document_id: int,
+    llm: LLMClient,
+    sleep: Callable[[float], None] = time.sleep,
+) -> QuizView:
+    """Ten valid Medium questions from chunks spread across the document, stored and returned.
+
+    `sleep` exists so tests can skip the rate-limit waits.
+    """
+    try:
+        chunks = retrieval.spread(session, owner_id, document_id, QUESTIONS_PER_QUIZ)
+    except retrieval.DocumentNotFound as exc:
+        raise DocumentNotFound from exc
+    if not chunks:  # still processing, or failed
+        raise DocumentNotReady
+    session.commit()  # end the read so no database connection is held during the slow LLM calls
+
+    usage = _Usage()
+    questions: list[Question] = []
+    for group in (chunks[0::2], chunks[1::2] or chunks):
+        questions += _questions_for(group, QUESTIONS_PER_CALL, llm, sleep, usage)
+
+    record = Quiz(
+        document_id=document_id,
+        level=LEVEL,
+        model=llm.model,
+        llm_calls=usage.calls,
+        prompt_tokens=usage.prompt_tokens,
+        completion_tokens=usage.completion_tokens,
+    )
+    session.add(record)
+    session.flush()  # assigns record.id for the questions
+    session.add_all(
+        QuizQuestion(
+            quiz_id=record.id,
+            position=position,
+            question=q.question,
+            options=list(q.options),
+            correct_option=q.correct_option,
+            explanation=q.explanation,
+            source_page=q.source_page,
+        )
+        for position, q in enumerate(questions, start=1)
+    )
+    session.commit()
+    return get_quiz(session, owner_id, record.id)
+
+
+def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
+    """Another user's quiz is reported as not found."""
+    record = session.scalar(
+        select(Quiz)
+        .join(Document, Quiz.document_id == Document.id)
+        .where(Quiz.id == quiz_id, Document.owner_id == owner_id)
+    )
+    if record is None:
+        raise QuizNotFound
+    rows = session.scalars(
+        select(QuizQuestion).where(QuizQuestion.quiz_id == quiz_id).order_by(QuizQuestion.position)
+    )
+    return QuizView(
+        id=record.id,
+        document_id=record.document_id,
+        level=record.level,
+        model=record.model,
+        llm_calls=record.llm_calls,
+        prompt_tokens=record.prompt_tokens,
+        completion_tokens=record.completion_tokens,
+        created_at=record.created_at,
+        questions=tuple(
+            Question(r.question, tuple(r.options), r.correct_option, r.explanation, r.source_page)
+            for r in rows
+        ),
+    )
+
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+Option = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class _Draft(BaseModel):
+    """One question as the model must write it."""
+
+    question: Text
+    options: Annotated[list[Option], Field(min_length=4, max_length=4)]
+    correct_option: int = Field(ge=0, le=3)
+    explanation: Text
+    source_page: int
+
+    @field_validator("options")
+    @classmethod
+    def _all_different(cls, options: list[str]) -> list[str]:
+        if len({option.casefold() for option in options}) < len(options):
+            raise ValueError("options repeat")
+        return options
+
+    @field_validator("explanation")
+    @classmethod
+    def _one_line(cls, explanation: str) -> str:
+        if "\n" in explanation:
+            raise ValueError("explanation must be one line")
+        return explanation
+
+
+@dataclass
+class _Usage:
+    calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+    def add(self, reply: LLMReply) -> None:
+        self.calls += 1
+        self.prompt_tokens += reply.prompt_tokens
+        self.completion_tokens += reply.completion_tokens
+
+
+def _questions_for(
+    chunks: list[retrieval.RetrievedChunk],
+    wanted: int,
+    llm: LLMClient,
+    sleep: Callable[[float], None],
+    usage: _Usage,
+) -> list[Question]:
+    """Ask until `wanted` valid questions about these chunks exist, keeping valid ones each time."""
+    pages = {chunk.page_number for chunk in chunks}
+    excerpts = "\n\n".join(f"[Page {chunk.page_number}]\n{chunk.text}" for chunk in chunks)
+    found: list[Question] = []
+    for _ in range(MAX_ATTEMPTS):
+        prompt = PROMPT.format(count=wanted - len(found) + SPARE_QUESTIONS, excerpts=excerpts)
+        reply = _ask(llm, prompt, sleep, usage)
+        if reply is not None:
+            found += _valid_questions(reply, pages, found)
+        if len(found) >= wanted:
+            return found[:wanted]
+    raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
+
+
+def _ask(llm: LLMClient, prompt: str, sleep: Callable[[float], None], usage: _Usage) -> str | None:
+    """The reply text, or None when the model broke the JSON. Waits out rate limits, a few times."""
+    for waits in range(MAX_RATE_LIMIT_WAITS + 1):
+        try:
+            reply = llm.complete_json(SYSTEM_PROMPT, prompt)
+        except RateLimited as exc:
+            if waits == MAX_RATE_LIMIT_WAITS:
+                raise QuizGenerationFailed(
+                    "The AI service is busy. Please try again in a minute."
+                ) from exc
+            sleep(min(exc.retry_after, MAX_WAIT_SECONDS))
+            continue
+        except BadOutput:
+            usage.calls += 1
+            return None
+        except LLMUnavailable as exc:
+            raise QuizGenerationFailed(
+                "Could not reach the AI service. Please try again later."
+            ) from exc
+        usage.add(reply)
+        return reply.text
+
+
+def _valid_questions(text: str, pages: set[int], already: list[Question]) -> list[Question]:
+    """Every well-formed, new question in the reply whose source page was one it was given."""
+    try:
+        items = json.loads(text)["questions"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return []
+    if not isinstance(items, list):
+        return []
+    seen = {q.question.casefold() for q in already}
+    valid = []
+    for item in items:
+        try:
+            draft = _Draft.model_validate(item)
+        except ValidationError:
+            continue
+        if draft.source_page not in pages or draft.question.casefold() in seen:
+            continue
+        seen.add(draft.question.casefold())
+        valid.append(_shuffled(draft))
+    return valid
+
+
+def _shuffled(draft: _Draft) -> Question:
+    """Models tend to put the right answer first; shuffle so its position tells nothing."""
+    order = random.sample(range(4), 4)
+    return Question(
+        question=draft.question,
+        options=tuple(draft.options[i] for i in order),
+        correct_option=order.index(draft.correct_option),
+        explanation=draft.explanation,
+        source_page=draft.source_page,
+    )
