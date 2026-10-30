@@ -1,14 +1,10 @@
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 
 import { request } from "./api";
+import AttemptResult, { Attempt } from "./AttemptResult";
 
-type Question = {
-  question: string;
-  options: string[];
-  correct_option: number;
-  explanation: string;
-  source_page: number;
-};
+// While taking the quiz the server sends no answers; they arrive with the results.
+type Question = { question: string; options: string[]; level: string };
 type Level = "easy" | "medium" | "hard";
 type Quiz = { id: number; level: Level; questions: Question[] };
 
@@ -19,9 +15,18 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "hard", label: "Hard: analyze and evaluate" },
 ];
 
-// Plain display of a generated quiz; taking it with scoring comes in ticket 12.
-export default function QuizPanel({ documentId, token }: { documentId: number; token: string }) {
+export default function QuizPanel({
+  documentId,
+  token,
+  onSubmitted,
+}: {
+  documentId: number;
+  token: string;
+  onSubmitted: () => void;
+}) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [answers, setAnswers] = useState<(number | null)[]>([]);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [level, setLevel] = useState<Level>("medium");
@@ -35,9 +40,33 @@ export default function QuizPanel({ documentId, token }: { documentId: number; t
       token,
     });
     setBusy(false);
-    if (result.ok) setQuiz(result.data);
-    else setError(result.message);
+    if (!result.ok) return setError(result.message);
+    setQuiz(result.data);
+    setAnswers(result.data.questions.map(() => null));
+    setAttempt(null);
   }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!quiz) return;
+    setBusy(true);
+    setError(null);
+    const result = await request<Attempt>(`/quizzes/${quiz.id}/attempts`, {
+      method: "POST",
+      body: { answers },
+      token,
+    });
+    setBusy(false);
+    if (!result.ok) return setError(result.message);
+    setAttempt(result.data);
+    onSubmitted();
+  }
+
+  function choose(question: number, option: number) {
+    setAnswers((current) => current.map((a, i) => (i === question ? option : a)));
+  }
+
+  const blank = answers.filter((a) => a === null).length;
 
   return (
     <div className="quiz">
@@ -55,9 +84,10 @@ export default function QuizPanel({ documentId, token }: { documentId: number; t
           ))}
         </select>
         <button className="library-link" type="button" onClick={generate} disabled={busy}>
-          {busy ? "Writing 10 questions… (about 10–30 seconds)" : quiz ? "Generate another quiz" : "Generate quiz"}
+          {busy && !quiz ? "Writing questions… (about 10–40 seconds)" : quiz ? "Generate another quiz" : "Generate quiz"}
         </button>
       </div>
+      {error && <p className="error-message">{error}</p>}
       {quiz && <p className="library-meta">Level: {quiz.level}</p>}
       {quiz && quiz.questions.length < 10 && (
         <p className="library-hint">
@@ -65,29 +95,41 @@ export default function QuizPanel({ documentId, token }: { documentId: number; t
           did not support their answers.
         </p>
       )}
-      {error && <p className="error-message">{error}</p>}
-      {quiz && (
-        <ol className="quiz-questions">
-          {quiz.questions.map((q, index) => (
-            <li key={index}>
-              <p className="quiz-question">{q.question}</p>
-              <ul className="quiz-options">
-                {q.options.map((option, i) => (
-                  <li key={i}>
-                    <strong>{LETTERS[i]}.</strong> {option}
-                  </li>
-                ))}
-              </ul>
-              <details className="quiz-answer">
-                <summary>Show answer</summary>
-                <p>
-                  <strong>{LETTERS[q.correct_option]}</strong> · {q.explanation}{" "}
-                  <span className="library-meta">(page {q.source_page})</span>
-                </p>
-              </details>
-            </li>
-          ))}
-        </ol>
+      {attempt ? (
+        <AttemptResult attempt={attempt} />
+      ) : (
+        quiz && (
+          <form onSubmit={submit}>
+            <ol className="quiz-questions">
+              {quiz.questions.map((q, index) => (
+                <li key={`${quiz.id}-${index}`}>
+                  <p className="quiz-question">{q.question}</p>
+                  <div className="quiz-options">
+                    {q.options.map((option, i) => (
+                      <label key={i} className="quiz-choice">
+                        <input
+                          type="radio"
+                          name={`quiz-${quiz.id}-q${index}`}
+                          checked={answers[index] === i}
+                          onChange={() => choose(index, i)}
+                        />
+                        <strong>{LETTERS[i]}.</strong> {option}
+                      </label>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {blank > 0 && (
+              <p className="library-hint">
+                {blank} of {quiz.questions.length} unanswered: blanks count as wrong.
+              </p>
+            )}
+            <button className="auth-button" type="submit" disabled={busy}>
+              {busy ? "Checking…" : "Submit answers"}
+            </button>
+          </form>
+        )
       )}
     </div>
   );

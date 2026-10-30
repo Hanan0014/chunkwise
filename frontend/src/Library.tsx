@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useState } from "react";
 
 import { request } from "./api";
 import DocumentSearch from "./DocumentSearch";
+import History from "./History";
 import QuizPanel from "./QuizPanel";
 
 type Document = {
@@ -20,6 +21,7 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState<number | null>(null);
+  const [submitted, setSubmitted] = useState(0); // refreshes the history after each quiz
 
   function load() {
     request<Document[]>("/documents", { token }).then((result) => {
@@ -55,6 +57,7 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
   }
 
   return (
+    <>
     <section className="library" aria-labelledby="library-title">
       <h2 id="library-title">Your library</h2>
       <p className="library-hint">Text-based PDFs only, up to 150 pages and 10 MB.</p>
@@ -96,11 +99,19 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
                 </button>
               )}
               {searching === document.id && <DocumentSearch documentId={document.id} token={token} />}
-              {document.status === "ready" && <QuizPanel documentId={document.id} token={token} />}
+              {document.status === "ready" && (
+                <QuizPanel
+                  documentId={document.id}
+                  token={token}
+                  onSubmitted={() => setSubmitted((n) => n + 1)}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
     </section>
+    <History token={token} refreshKey={submitted} />
+    </>
   );
 }
