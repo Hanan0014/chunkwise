@@ -33,3 +33,4 @@ class QuizQuestion(Base):
     correct_option: Mapped[int]  # index into options
     explanation: Mapped[str] = mapped_column(Text)
     source_page: Mapped[int]
+    level: Mapped[str] = mapped_column(String(20))  # easy, medium or hard

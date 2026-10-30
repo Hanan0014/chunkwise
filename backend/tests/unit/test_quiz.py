@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from fakes.embedder import FakeEmbedder
@@ -172,3 +173,27 @@ def test_only_the_owner_can_generate_or_read_a_quiz(session: Session, make_pdf) 
         quiz.generate_quiz(session, other, document, FakeLLM())
     with pytest.raises(quiz.QuizNotFound):
         quiz.get_quiz(session, other, generated.id)
+
+
+@pytest.mark.parametrize("level", ["easy", "medium", "hard"])
+def test_every_question_carries_the_requested_level(session: Session, make_pdf, level) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM()
+
+    generated = quiz.generate_quiz(session, owner, document, llm, level=level)
+
+    assert generated.level == level
+    assert all(q.level == level for q in generated.questions)
+    assert all(q.level == level for q in quiz.get_quiz(session, owner, generated.id).questions)
+    for prompt in llm.prompts:  # the model is given this level's rubric and no other
+        assert quiz.RUBRICS[level] in prompt
+        assert not any(quiz.RUBRICS[other] in prompt for other in quiz.RUBRICS if other != level)
+
+
+def test_the_rubrics_doc_matches_the_prompt() -> None:
+    doc = Path(__file__).parents[3] / "docs" / "DIFFICULTY.md"
+    words = " ".join(doc.read_text().split())  # the doc wraps lines; compare word by word
+
+    for rubric in quiz.RUBRICS.values():
+        assert rubric in words

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from app import quiz
@@ -23,6 +23,7 @@ class QuestionResponse(BaseModel):
     correct_option: int
     explanation: str
     source_page: int
+    level: str
 
 
 class QuizResponse(BaseModel):
@@ -55,9 +56,10 @@ def generate_quiz(
     account: CurrentAccount,
     session: DbSession,
     llm: Annotated[LLMClient, Depends(get_llm)],
+    level: Annotated[quiz.Level, Body(embed=True)] = "medium",
 ) -> QuizResponse:
     try:
-        generated = quiz.generate_quiz(session, account.id, document_id, llm)
+        generated = quiz.generate_quiz(session, account.id, document_id, llm, level)
     except tuple(_GENERATE_ERRORS) as exc:
         code, message = _GENERATE_ERRORS[type(exc)]
         raise HTTPException(status_code=code, detail=message) from exc

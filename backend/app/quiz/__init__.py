@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
 from sqlalchemy import select
@@ -21,7 +21,27 @@ from app.adapters.llm import BadOutput, LLMClient, LLMReply, LLMUnavailable, Rat
 from app.ingest.models import Document
 from app.quiz.models import Quiz, QuizQuestion
 
-LEVEL = "medium"
+Level = Literal["easy", "medium", "hard"]
+# Kept word for word in docs/DIFFICULTY.md, which adds example questions.
+RUBRICS: dict[str, str] = {
+    "easy": (
+        "The answer is a fact, term, number or definition stated directly in the lecture. The "
+        "question uses simple, direct wording. The student only has to remember it, not reason "
+        "about it. Wrong options are other terms or values from the same topic, clearly different "
+        "from the right one."
+    ),
+    "medium": (
+        "The student must show they understand an idea by explaining it in other words or using "
+        "it in a simple, concrete situation. The right answer is not a sentence copied from the "
+        "lecture. Wrong options are common misunderstandings of the same idea."
+    ),
+    "hard": (
+        "The student must analyze a scenario or judge between options: compare methods, weigh "
+        "trade-offs, pick the best choice under stated constraints, or decide whether a claim "
+        "holds. Every option is plausible, and finding the best one needs reasoning across two or "
+        "more ideas from the lecture, not recall of one fact."
+    ),
+}
 QUESTIONS_PER_QUIZ = 10
 QUESTIONS_PER_CALL = 5  # two calls of five keep each call under about 4k tokens
 MAX_ATTEMPTS = 3  # tries per call while the replies are malformed
@@ -34,8 +54,9 @@ SYSTEM_PROMPT = (
     "excerpts you are given, never outside knowledge. Reply with JSON only."
 )
 
-PROMPT = """Write {count} multiple-choice questions at Medium level: they test understanding and \
-applying ideas, not copying a sentence word for word.
+PROMPT = """Write {count} multiple-choice questions at {level} level.
+
+{level} level: {rubric}
 
 Rules for every question:
 - It can be answered from the excerpts alone.
@@ -83,6 +104,7 @@ class Question:
     correct_option: int
     explanation: str
     source_page: int
+    level: str
 
 
 @dataclass(frozen=True)
@@ -103,9 +125,10 @@ def generate_quiz(
     owner_id: int,
     document_id: int,
     llm: LLMClient,
+    level: Level = "medium",
     sleep: Callable[[float], None] = time.sleep,
 ) -> QuizView:
-    """Ten valid Medium questions from chunks spread across the document, stored and returned.
+    """Ten valid questions at the level from chunks spread across the document, stored and returned.
 
     `sleep` exists so tests can skip the rate-limit waits.
     """
@@ -120,11 +143,11 @@ def generate_quiz(
     usage = _Usage()
     questions: list[Question] = []
     for group in (chunks[0::2], chunks[1::2] or chunks):
-        questions += _questions_for(group, QUESTIONS_PER_CALL, llm, sleep, usage)
+        questions += _questions_for(group, QUESTIONS_PER_CALL, level, llm, sleep, usage)
 
     record = Quiz(
         document_id=document_id,
-        level=LEVEL,
+        level=level,
         model=llm.model,
         llm_calls=usage.calls,
         prompt_tokens=usage.prompt_tokens,
@@ -141,6 +164,7 @@ def generate_quiz(
             correct_option=q.correct_option,
             explanation=q.explanation,
             source_page=q.source_page,
+            level=q.level,
         )
         for position, q in enumerate(questions, start=1)
     )
@@ -170,7 +194,14 @@ def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
         completion_tokens=record.completion_tokens,
         created_at=record.created_at,
         questions=tuple(
-            Question(r.question, tuple(r.options), r.correct_option, r.explanation, r.source_page)
+            Question(
+                r.question,
+                tuple(r.options),
+                r.correct_option,
+                r.explanation,
+                r.source_page,
+                r.level,
+            )
             for r in rows
         ),
     )
@@ -219,6 +250,7 @@ class _Usage:
 def _questions_for(
     chunks: list[retrieval.RetrievedChunk],
     wanted: int,
+    level: Level,
     llm: LLMClient,
     sleep: Callable[[float], None],
     usage: _Usage,
@@ -228,10 +260,15 @@ def _questions_for(
     excerpts = "\n\n".join(f"[Page {chunk.page_number}]\n{chunk.text}" for chunk in chunks)
     found: list[Question] = []
     for _ in range(MAX_ATTEMPTS):
-        prompt = PROMPT.format(count=wanted - len(found) + SPARE_QUESTIONS, excerpts=excerpts)
+        prompt = PROMPT.format(
+            count=wanted - len(found) + SPARE_QUESTIONS,
+            level=level.capitalize(),
+            rubric=RUBRICS[level],
+            excerpts=excerpts,
+        )
         reply = _ask(llm, prompt, sleep, usage)
         if reply is not None:
-            found += _valid_questions(reply, pages, found)
+            found += _valid_questions(reply, pages, level, found)
         if len(found) >= wanted:
             return found[:wanted]
     raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
@@ -260,7 +297,9 @@ def _ask(llm: LLMClient, prompt: str, sleep: Callable[[float], None], usage: _Us
         return reply.text
 
 
-def _valid_questions(text: str, pages: set[int], already: list[Question]) -> list[Question]:
+def _valid_questions(
+    text: str, pages: set[int], level: Level, already: list[Question]
+) -> list[Question]:
     """Every well-formed, new question in the reply whose source page was one it was given."""
     try:
         items = json.loads(text)["questions"]
@@ -278,11 +317,11 @@ def _valid_questions(text: str, pages: set[int], already: list[Question]) -> lis
         if draft.source_page not in pages or draft.question.casefold() in seen:
             continue
         seen.add(draft.question.casefold())
-        valid.append(_shuffled(draft))
+        valid.append(_shuffled(draft, level))
     return valid
 
 
-def _shuffled(draft: _Draft) -> Question:
+def _shuffled(draft: _Draft, level: Level) -> Question:
     """Models tend to put the right answer first; shuffle so its position tells nothing."""
     order = random.sample(range(4), 4)
     return Question(
@@ -291,4 +330,5 @@ def _shuffled(draft: _Draft) -> Question:
         correct_option=order.index(draft.correct_option),
         explanation=draft.explanation,
         source_page=draft.source_page,
+        level=level,
     )

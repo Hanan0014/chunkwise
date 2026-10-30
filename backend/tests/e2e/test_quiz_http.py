@@ -40,3 +40,15 @@ def test_owner_generates_and_reads_back_a_quiz(
     assert client.get(f"/quizzes/{body['id']}", headers=bob).status_code == 404
     assert client.post(f"/documents/{document}/quizzes", headers=bob).status_code == 404
     assert client.post(f"/documents/{document}/quizzes").status_code == 401
+
+
+def test_the_student_picks_the_level(client: TestClient, session: Session, make_pdf) -> None:
+    alice = _sign_up(client, session, "alice@example.com")
+    document = _ready_document(client, alice, make_pdf)
+    url = f"/documents/{document}/quizzes"
+
+    hard = client.post(url, json={"level": "hard"}, headers=alice).json()
+
+    assert hard["level"] == "hard"
+    assert {q["level"] for q in hard["questions"]} == {"hard"}
+    assert client.post(url, json={"level": "expert"}, headers=alice).status_code == 422
