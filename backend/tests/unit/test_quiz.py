@@ -296,3 +296,19 @@ def test_extra_calls_for_the_check_are_capped(session: Session, make_pdf) -> Non
     with pytest.raises(quiz.QuizGenerationFailed, match="did not support enough"):
         quiz.generate_quiz(session, owner, document, llm, sleep=_NoSleep())
     assert len(llm.prompts) - 2 <= quiz.MAX_EXTRA_CALLS
+
+
+def test_the_quiz_records_what_the_model_proposed_and_what_passed(
+    session: Session, make_pdf
+) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+
+    clean = quiz.generate_quiz(session, owner, document, FakeLLM())
+    one_dropped = quiz.generate_quiz(session, owner, document, FakeLLM([None, None, _verdicts(2)]))
+
+    # each call asks for 5 + 1 spare; the check sees the 5 kept per group
+    counts = lambda v: (v.proposed, v.valid, v.checked, v.supported)  # noqa: E731
+    assert counts(clean) == (12, 12, 10, 10)
+    assert counts(one_dropped) == (14, 14, 11, 10)  # + a replacement call of 1 + 1 spare
+    assert counts(quiz.get_quiz(session, owner, one_dropped.id)) == (14, 14, 11, 10)

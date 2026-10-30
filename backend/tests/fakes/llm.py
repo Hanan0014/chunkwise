@@ -30,7 +30,7 @@ class FakeLLM:
 
 
 def valid_reply_for(prompt: str, call: int) -> str:
-    if "Write " not in prompt:  # a grounding check
+    if not prompt.startswith("Write "):  # a grounding check (lecture text may say "Write")
         return verdicts_json([True] * len(re.findall(r"^Question \d+", prompt, re.M)))
     count = int(re.search(r"Write (\d+) multiple-choice", prompt).group(1))
     pages = [int(p) for p in re.findall(r"\[Page (\d+)\]", prompt)]

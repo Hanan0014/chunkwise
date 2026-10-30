@@ -19,6 +19,12 @@ class Quiz(Base):
     llm_calls: Mapped[int]
     prompt_tokens: Mapped[int]
     completion_tokens: Mapped[int]
+    # What the model did, for quality tracking (T14): questions it wrote, how many had a valid
+    # shape, how many the grounding check saw, and how many it found supported.
+    questions_proposed: Mapped[int]
+    questions_valid: Mapped[int]
+    questions_checked: Mapped[int]
+    questions_supported: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

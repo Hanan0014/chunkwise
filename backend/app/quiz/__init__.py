@@ -146,6 +146,10 @@ class QuizView:
     llm_calls: int
     prompt_tokens: int
     completion_tokens: int
+    proposed: int  # questions the model wrote, spares and replacements included
+    valid: int  # of those, with a valid shape
+    checked: int  # seen by the grounding check
+    supported: int  # found supported by it
     created_at: datetime
     questions: tuple[Question, ...]
 
@@ -201,6 +205,10 @@ def generate_quiz(
         llm_calls=usage.calls,
         prompt_tokens=usage.prompt_tokens,
         completion_tokens=usage.completion_tokens,
+        questions_proposed=usage.proposed,
+        questions_valid=usage.valid,
+        questions_checked=usage.checked,
+        questions_supported=usage.supported,
     )
     session.add(record)
     session.flush()  # assigns record.id for the questions
@@ -241,6 +249,10 @@ def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
         llm_calls=record.llm_calls,
         prompt_tokens=record.prompt_tokens,
         completion_tokens=record.completion_tokens,
+        proposed=record.questions_proposed,
+        valid=record.questions_valid,
+        checked=record.questions_checked,
+        supported=record.questions_supported,
         created_at=record.created_at,
         questions=tuple(
             Question(
@@ -386,6 +398,10 @@ class _Usage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    proposed: int = 0
+    valid: int = 0
+    checked: int = 0
+    supported: int = 0
 
     def add(self, reply: LLMReply) -> None:
         self.calls += 1
@@ -419,7 +435,8 @@ def _questions_for(
         )
         reply = _ask(llm, prompt, sleep, usage)
         if reply is not None:
-            found += _valid_questions(reply, pages, level, [*avoid, *found])
+            valid = _valid_questions(reply, pages, level, [*avoid, *found], usage)
+            found += valid
         if len(found) >= wanted:
             break
     return found[:wanted]
@@ -461,7 +478,10 @@ def _supported(
         raise QuizGenerationFailed(
             "Could not check the questions against the slides. Please try again."
         )
-    return [q for n, q in enumerate(questions, start=1) if verdicts.get(n) is True]
+    kept = [q for n, q in enumerate(questions, start=1) if verdicts.get(n) is True]
+    usage.checked += len(questions)
+    usage.supported += len(kept)
+    return kept
 
 
 def _parse_verdicts(text: str | None) -> dict[int, bool] | None:
@@ -513,7 +533,7 @@ def _ask(
 
 
 def _valid_questions(
-    text: str, pages: set[int], level: Level, already: list[Question]
+    text: str, pages: set[int], level: Level, already: list[Question], usage: _Usage
 ) -> list[Question]:
     """Every well-formed, new question in the reply whose source page was one it was given."""
     try:
@@ -522,6 +542,7 @@ def _valid_questions(
         return []
     if not isinstance(items, list):
         return []
+    usage.proposed += len(items)
     seen = {q.question.casefold() for q in already}
     valid = []
     for item in items:
@@ -533,6 +554,7 @@ def _valid_questions(
             continue
         seen.add(draft.question.casefold())
         valid.append(_shuffled(draft, level))
+    usage.valid += len(valid)
     return valid
 
 
