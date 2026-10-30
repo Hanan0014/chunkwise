@@ -1,6 +1,6 @@
 # 09 · Retrieve: top-k chunks with page numbers
 
-Status: ready-for-human
+Status: complete
 Owner: You
 Estimate: about 5 hours
 
@@ -24,7 +24,7 @@ Given a document and a query, return the best chunks with their page numbers. In
 - 08 · Ingest: chunk, embed, store
 
 ## Verification (2026-10-29)
-- 20 question -> page pairs: `backend/evals/retrieval_questions.json` over `10-Evaluation` (7), `07- PACT…` (7) and `L9` (6). Written by the agent after reading the slides; **waiting for the owner's review** (step 1).
+- 20 question -> page pairs: `backend/evals/retrieval_questions.json` over `10-Evaluation` (7), `07- PACT…` (7) and `L9` (6). Written by the agent after reading the slides; reviewed and accepted by the owner on 2026-10-30.
 - Hit rate (`evals/retrieval_hit_rate.py`, real model, Postgres search, throwaway schema): 200/40 words = 20/20 (100%), 100/20 = 19/20 (95%; miss: SUS odd-item scoring, p81). Expected page ranked first: 12/20 vs 13/20. Kept 200/40 (decisions log).
 - Search design changed during the ticket: ranking in Python needed every vector of the document (93 vectors = 440 KB) and took 4-25 s from the laptop; ranking in Postgres takes 0.5-1.4 s per search from the laptop. HNSW index dropped (migration 0005) so per-document search is exact.
 - Tests: 36 pass on SQLite; the 5 retrieval/search tests need pgvector and run on Postgres when `TEST_DATABASE_URL` is set (all 5 pass), otherwise skip (CI for now). Owner-only: `test_only_the_owner_can_search_a_document`, and the HTTP test gets 404 for another user and 401 when logged out.
