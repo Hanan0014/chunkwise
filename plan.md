@@ -164,3 +164,5 @@ About 86 estimated hours at 10 hrs/week is roughly 8.5 weeks, plus buffer. Estim
 | Render cold start: measured 38.8 s for the first `/health` after an overnight idle, 0.85 s warm (T04, 2026-10-20; includes Neon compute resume) | T04 (landing note), T17 (feedback) |
 | No self-service password reset in v1 (found in T06): the owner resets passwords manually against the database | Open: add an owner `set-password` CLI command if classmates need it |
 | Lecture PDFs are copyrighted | Golden files git-ignored; notice at upload (T16) |
+| An unexpected server error (HTTP 500) reaches the browser without CORS headers, so the page says "Could not reach the server" and hides the real cause (found in T10) | Open: return a JSON 500 with CORS headers and a "Something went wrong on the server" message |
+| Production migrations are easy to run against the wrong database (T10: 0006 first ran on dev only) | Open: before every production migration, check that `alembic current` prints the expected old revision |

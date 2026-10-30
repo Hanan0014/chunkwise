@@ -1,6 +1,6 @@
 # 10 · Generate 10 MCQs end to end
 
-Status: ready-for-human
+Status: complete
 Owner: You
 Estimate: about 8 hours
 
@@ -31,4 +31,4 @@ For a ready document, produce 10 valid MCQs at Medium level using Groq: choose s
 - Coverage: on the 52-page PACT deck the questions cite 9 different pages; on the 89-page `10-Evaluation` deck 10. The two 5-page notes cite 4-5 pages (every page they have with enough text).
 - End to end on Neon dev: uploaded `07- PACT Analysis and Task Analysis.pdf` in the browser, clicked Generate quiz: 10 questions shown with answers, explanations and pages; 2 calls, 1,841+1,062 tokens. Two more quizzes over HTTP took 5.3 s and 5.7 s.
 - Found on the way: hidden reasoning tokens (fixed with `reasoning_effort: low`); a 5-page PDF got a question citing page 6 (rejected by validation, as designed); Neon dropped a connection held open during LLM calls (the quiz module now ends its database read before calling the LLM).
-- Still to do: production migration 0006, `GROQ_API_KEY` on Render, deploy.
+- Live (2026-10-30): deployed `c9c6de5` with `GROQ_API_KEY` on Render. The first live tries failed with HTTP 500 because production was still at `0005` (`relation "quizzes" does not exist`; the browser showed it as "Could not reach the server"); Groq itself had answered (2 calls, 1,604+1,064 tokens). After the owner migrated production to `0006`, quiz generation works on the live site.
