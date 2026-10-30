@@ -1,3 +1,4 @@
+from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
@@ -18,11 +19,10 @@ _GENERATE_ERRORS = {
 
 
 class QuestionResponse(BaseModel):
+    """What the student sees while taking the quiz: no answer, explanation or page."""
+
     question: str
     options: list[str]
-    correct_option: int
-    explanation: str
-    source_page: int
     level: str
 
 
@@ -81,5 +81,75 @@ def _response(view: quiz.QuizView) -> QuizResponse:
         id=view.id,
         document_id=view.document_id,
         level=view.level,
-        questions=[QuestionResponse(**q.__dict__) for q in view.questions],
+        questions=[
+            QuestionResponse(question=q.question, options=list(q.options), level=q.level)
+            for q in view.questions
+        ],
+    )
+
+
+class AttemptRequest(BaseModel):
+    answers: list[int | None]  # an option index per question, in order; null for blank
+
+
+class QuestionResultResponse(BaseModel):
+    question: str
+    options: list[str]
+    chosen: int | None
+    correct_option: int
+    is_correct: bool
+    explanation: str
+    source_page: int
+
+
+class AttemptSummaryResponse(BaseModel):
+    id: int
+    quiz_id: int
+    filename: str
+    level: str
+    score: int
+    total: int
+    created_at: datetime
+
+
+class AttemptResponse(AttemptSummaryResponse):
+    results: list[QuestionResultResponse]
+
+
+@router.post("/quizzes/{quiz_id}/attempts", status_code=status.HTTP_201_CREATED)
+def submit_attempt(
+    quiz_id: int, body: AttemptRequest, account: CurrentAccount, session: DbSession
+) -> AttemptResponse:
+    try:
+        attempt = quiz.submit_attempt(session, account.id, quiz_id, body.answers)
+    except quiz.QuizNotFound as exc:
+        raise HTTPException(status_code=404, detail="Quiz not found.") from exc
+    except quiz.InvalidAnswers as exc:
+        raise HTTPException(
+            status_code=422, detail="Send one answer (or null) for every question."
+        ) from exc
+    return _attempt_response(attempt)
+
+
+@router.get("/attempts")
+def list_attempts(account: CurrentAccount, session: DbSession) -> list[AttemptSummaryResponse]:
+    return [AttemptSummaryResponse(**a.__dict__) for a in quiz.list_attempts(session, account.id)]
+
+
+@router.get("/attempts/{attempt_id}")
+def get_attempt(attempt_id: int, account: CurrentAccount, session: DbSession) -> AttemptResponse:
+    try:
+        return _attempt_response(quiz.get_attempt(session, account.id, attempt_id))
+    except quiz.AttemptNotFound as exc:
+        raise HTTPException(status_code=404, detail="Result not found.") from exc
+
+
+def _attempt_response(attempt: quiz.AttemptView) -> AttemptResponse:
+    summary = {k: v for k, v in attempt.__dict__.items() if k != "results"}
+    return AttemptResponse(
+        **summary,
+        results=[
+            QuestionResultResponse(**{**r.__dict__, "options": list(r.options)})
+            for r in attempt.results
+        ],
     )

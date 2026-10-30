@@ -34,3 +34,16 @@ class QuizQuestion(Base):
     explanation: Mapped[str] = mapped_column(Text)
     source_page: Mapped[int]
     level: Mapped[str] = mapped_column(String(20))  # easy, medium or hard
+
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quiz_id: Mapped[int] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True)
+    answers: Mapped[list[int | None]] = mapped_column(
+        JSON
+    )  # option index per question; None = blank
+    score: Mapped[int]
+    total: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

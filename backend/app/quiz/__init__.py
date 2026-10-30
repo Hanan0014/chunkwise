@@ -1,4 +1,4 @@
-"""Quiz module: generate a quiz for a document, read it back.
+"""Quiz module: generate a quiz for a document, read it back, grade attempts, list history.
 
 Section choice, prompts, structured-output validation, retries, shuffling and storage are hidden
 in here. The LLM client is passed in (Groq in production, a fake in tests).
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app import retrieval
 from app.adapters.llm import BadOutput, LLMClient, LLMReply, LLMUnavailable, RateLimited
 from app.ingest.models import Document
-from app.quiz.models import Quiz, QuizQuestion
+from app.quiz.models import Quiz, QuizAttempt, QuizQuestion
 
 Level = Literal["easy", "medium", "hard"]
 # Kept word for word in docs/DIFFICULTY.md, which adds example questions.
@@ -117,6 +117,14 @@ class QuizNotFound(QuizError):
 
 class QuizGenerationFailed(QuizError):
     """The message is safe to show to the student."""
+
+
+class InvalidAnswers(QuizError):
+    pass
+
+
+class AttemptNotFound(QuizError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -245,6 +253,103 @@ def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
             )
             for r in rows
         ),
+    )
+
+
+@dataclass(frozen=True)
+class QuestionResult:
+    question: str
+    options: tuple[str, ...]
+    chosen: int | None  # None when left blank
+    correct_option: int
+    is_correct: bool
+    explanation: str
+    source_page: int
+
+
+@dataclass(frozen=True)
+class AttemptSummary:
+    id: int
+    quiz_id: int
+    filename: str
+    level: str
+    score: int
+    total: int
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class AttemptView(AttemptSummary):
+    results: tuple[QuestionResult, ...]
+
+
+def submit_attempt(
+    session: Session, owner_id: int, quiz_id: int, answers: list[int | None]
+) -> AttemptView:
+    """Grade one answer (an option index, or None for blank) per question, in order, and store it.
+
+    A blank counts as wrong. Another user's quiz is reported as not found.
+    """
+    taken = get_quiz(session, owner_id, quiz_id)
+    if len(answers) != len(taken.questions) or any(
+        a is not None and (isinstance(a, bool) or not 0 <= a < 4) for a in answers
+    ):
+        raise InvalidAnswers
+    score = sum(a == q.correct_option for a, q in zip(answers, taken.questions, strict=True))
+    record = QuizAttempt(
+        quiz_id=quiz_id, answers=list(answers), score=score, total=len(taken.questions)
+    )
+    session.add(record)
+    session.commit()
+    return get_attempt(session, owner_id, record.id)
+
+
+def list_attempts(session: Session, owner_id: int) -> list[AttemptSummary]:
+    """The caller's attempts, newest first."""
+    rows = session.execute(_attempts(owner_id).order_by(QuizAttempt.id.desc()))
+    return [_summary(row) for row in rows]
+
+
+def get_attempt(session: Session, owner_id: int, attempt_id: int) -> AttemptView:
+    """One attempt with every question's answer, explanation and page. Others' are not found."""
+    row = session.execute(_attempts(owner_id).where(QuizAttempt.id == attempt_id)).first()
+    if row is None:
+        raise AttemptNotFound
+    taken = get_quiz(session, owner_id, row.QuizAttempt.quiz_id)
+    results = tuple(
+        QuestionResult(
+            q.question,
+            q.options,
+            chosen,
+            q.correct_option,
+            chosen == q.correct_option,
+            q.explanation,
+            q.source_page,
+        )
+        for q, chosen in zip(taken.questions, row.QuizAttempt.answers, strict=True)
+    )
+    return AttemptView(**_summary(row).__dict__, results=results)
+
+
+def _attempts(owner_id: int):
+    return (
+        select(QuizAttempt, Quiz.level, Document.filename)
+        .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
+        .join(Document, Quiz.document_id == Document.id)
+        .where(Document.owner_id == owner_id)
+    )
+
+
+def _summary(row) -> AttemptSummary:
+    attempt = row.QuizAttempt
+    return AttemptSummary(
+        id=attempt.id,
+        quiz_id=attempt.quiz_id,
+        filename=row.filename,
+        level=row.level,
+        score=attempt.score,
+        total=attempt.total,
+        created_at=attempt.created_at,
     )
 
 
