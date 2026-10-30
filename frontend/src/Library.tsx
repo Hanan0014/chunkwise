@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useState } from "react";
 
 import { request } from "./api";
+import DocumentSearch from "./DocumentSearch";
 
 type Document = {
   id: number;
@@ -17,6 +18,7 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState<number | null>(null);
 
   function load() {
     request<Document[]>("/documents", { token }).then((result) => {
@@ -83,6 +85,16 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
               {document.status === "failed" && document.error && (
                 <p className="error-message library-error">{document.error}</p>
               )}
+              {document.status === "ready" && (
+                <button
+                  className="library-link"
+                  type="button"
+                  onClick={() => setSearching(searching === document.id ? null : document.id)}
+                >
+                  {searching === document.id ? "Close search" : "Search"}
+                </button>
+              )}
+              {searching === document.id && <DocumentSearch documentId={document.id} token={token} />}
             </li>
           ))}
         </ul>

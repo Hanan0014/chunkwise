@@ -107,3 +107,10 @@ h1 span { color: #718c73; }
 .library-meta.failed { color: #b05449; }
 .library-error { margin: 4px 0 0; }
 .library-empty { margin: 0; color: #9aa29c; font-size: 13px; }
+.library-link { align-self: flex-start; margin-top: 4px; padding: 0; border: 0; background: none; color: #5f8f63; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.search { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px; }
+.search-form { display: flex; gap: 8px; }
+.search-form input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #dfe5dc; border-radius: 8px; font: inherit; font-size: 13px; }
+.search-form .auth-button { padding: 8px 14px; font-size: 13px; }
+.search-results { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 18px; }
+.search-results p { margin: 2px 0 0; color: #4e5c52; font-size: 12px; line-height: 1.6; }
