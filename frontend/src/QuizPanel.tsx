@@ -9,20 +9,31 @@ type Question = {
   explanation: string;
   source_page: number;
 };
-type Quiz = { id: number; level: string; questions: Question[] };
+type Level = "easy" | "medium" | "hard";
+type Quiz = { id: number; level: Level; questions: Question[] };
 
 const LETTERS = ["A", "B", "C", "D"];
+const LEVELS: { value: Level; label: string }[] = [
+  { value: "easy", label: "Easy: recall" },
+  { value: "medium", label: "Medium: understand and apply" },
+  { value: "hard", label: "Hard: analyze and evaluate" },
+];
 
 // Plain display of a generated quiz; taking it with scoring comes in ticket 12.
 export default function QuizPanel({ documentId, token }: { documentId: number; token: string }) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [level, setLevel] = useState<Level>("medium");
 
   async function generate() {
     setBusy(true);
     setError(null);
-    const result = await request<Quiz>(`/documents/${documentId}/quizzes`, { method: "POST", token });
+    const result = await request<Quiz>(`/documents/${documentId}/quizzes`, {
+      method: "POST",
+      body: { level },
+      token,
+    });
     setBusy(false);
     if (result.ok) setQuiz(result.data);
     else setError(result.message);
@@ -30,9 +41,24 @@ export default function QuizPanel({ documentId, token }: { documentId: number; t
 
   return (
     <div className="quiz">
-      <button className="library-link" type="button" onClick={generate} disabled={busy}>
-        {busy ? "Writing 10 questions… (about 10–30 seconds)" : quiz ? "Generate another quiz" : "Generate quiz"}
-      </button>
+      <div className="quiz-controls">
+        <select
+          aria-label="Difficulty"
+          value={level}
+          onChange={(e) => setLevel(e.target.value as Level)}
+          disabled={busy}
+        >
+          {LEVELS.map((l) => (
+            <option key={l.value} value={l.value}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        <button className="library-link" type="button" onClick={generate} disabled={busy}>
+          {busy ? "Writing 10 questions… (about 10–30 seconds)" : quiz ? "Generate another quiz" : "Generate quiz"}
+        </button>
+      </div>
+      {quiz && <p className="library-meta">Level: {quiz.level}</p>}
       {error && <p className="error-message">{error}</p>}
       {quiz && (
         <ol className="quiz-questions">

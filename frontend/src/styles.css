@@ -122,3 +122,6 @@ h1 span { color: #718c73; }
 .quiz-answer { margin-top: 6px; color: #4e5c52; font-size: 12px; }
 .quiz-answer summary { color: #5f8f63; font-weight: 600; cursor: pointer; }
 .quiz-answer p { margin: 4px 0 0; line-height: 1.6; }
+.quiz-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.quiz-controls select { padding: 5px 8px; border: 1px solid #dfe5dc; border-radius: 8px; background: #fff; color: #4e5c52; font: inherit; font-size: 12px; }
+.quiz-controls .library-link { margin-top: 0; }
