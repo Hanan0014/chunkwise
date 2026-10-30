@@ -2,10 +2,10 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel
 
-from app import ingest
+from app import ingest, retrieval
 from app.adapters.embedder import Embedder, FastembedEmbedder
 from app.db.session import new_session
 from app.web.auth import CurrentAccount, DbSession
@@ -76,3 +76,26 @@ def upload_document(
 @router.get("/documents")
 def list_documents(account: CurrentAccount, session: DbSession) -> list[DocumentResponse]:
     return [DocumentResponse(**d.__dict__) for d in ingest.list_documents(session, account.id)]
+
+
+class ChunkResponse(BaseModel):
+    page_number: int
+    text: str
+    score: float
+
+
+@router.get("/documents/{document_id}/search")
+def search_document(
+    document_id: int,
+    q: Annotated[str, Query(min_length=1, max_length=500)],
+    account: CurrentAccount,
+    session: DbSession,
+    embedder: Annotated[Embedder, Depends(get_embedder)],
+    k: Annotated[int, Query(ge=1, le=20)] = 5,
+) -> list[ChunkResponse]:
+    """Debug view for retrieval: the chunks a quiz question would be built from."""
+    try:
+        results = retrieval.search(session, account.id, document_id, q, embedder, k)
+    except retrieval.DocumentNotFound as exc:
+        raise HTTPException(status_code=404, detail="Document not found.") from exc
+    return [ChunkResponse(**r.__dict__) for r in results]

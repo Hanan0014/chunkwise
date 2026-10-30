@@ -113,10 +113,17 @@ def read_pages(session: Session, owner_id: int, document_id: int) -> list[str]:
     return list(pages)
 
 
-def process_document(session: Session, document_id: int, embedder: Embedder) -> None:
+def process_document(
+    session: Session,
+    document_id: int,
+    embedder: Embedder,
+    max_words: int = CHUNK_WORDS,
+    overlap_words: int = OVERLAP_WORDS,
+) -> None:
     """Chunk, embed and store a queued document; it ends ready, or failed with a reason.
 
     Safe to run again: the document's old chunks are replaced, never added to.
+    The chunk settings are inputs only so the retrieval eval can compare them.
     """
     with _one_at_a_time:
         document = session.get(Document, document_id)
@@ -128,7 +135,7 @@ def process_document(session: Session, document_id: int, embedder: Embedder) -> 
                 .where(DocumentPage.document_id == document_id)
                 .order_by(DocumentPage.page_number)
             )
-            chunks = chunk_pages(list(pages))
+            chunks = chunk_pages(list(pages), max_words, overlap_words)
             vectors = embedder.embed([chunk.text for chunk in chunks])
             session.execute(delete(Chunk).where(Chunk.document_id == document_id))
             session.add_all(

@@ -1,0 +1,24 @@
+[
+  {"pdf": "10-Evaluation.pdf", "question": "How many experts do you need to find most usability problems with heuristic evaluation?", "pages": [41, 42]},
+  {"pdf": "10-Evaluation.pdf", "question": "How are the odd-numbered items scored in the System Usability Scale questionnaire?", "pages": [81]},
+  {"pdf": "10-Evaluation.pdf", "question": "What is a roach motel in deceptive interface design?", "pages": [87]},
+  {"pdf": "10-Evaluation.pdf", "question": "When is formative evaluation carried out compared with summative evaluation?", "pages": [13, 15]},
+  {"pdf": "10-Evaluation.pdf", "question": "Why can't an A/B test tell you the reason users preferred one version?", "pages": [76]},
+  {"pdf": "10-Evaluation.pdf", "question": "Which inspection method checks whether a first-time user can learn a task by exploring?", "pages": [47, 48]},
+  {"pdf": "10-Evaluation.pdf", "question": "Which kind of evaluation predicts user performance with a model like GOMS instead of real participants?", "pages": [21]},
+
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What do the four letters of the PACT framework stand for?", "pages": [4, 9]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "How do physical differences between people affect the design of a system?", "pages": [12]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What makes an activity safety-critical, and what should the design do about it?", "pages": [24]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What physical and social context would you consider for someone taking money out of a cash machine?", "pages": [28]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "What are the steps for carrying out a hierarchical task analysis?", "pages": [43]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "In cognitive task analysis, what are goals, operators, methods and selection rules?", "pages": [48]},
+  {"pdf": "07- PACT Analysis and Task Analysis.pdf", "question": "Why do beginners and experienced users need different designs?", "pages": [17]},
+
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "Which heuristic says users should always know what the system is doing through timely feedback?", "pages": [5, 6]},
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "Why should an interface use the user's own words instead of technical system terms?", "pages": [12, 13]},
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "What should a user be able to do after choosing a function by mistake?", "pages": [17, 18]},
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "How should a good error message be written so the user can fix the problem?", "pages": [44, 45]},
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "Why is it better to show options on screen than make users remember them?", "pages": [30, 31]},
+  {"pdf": "L9 -Usability Heuristics.pdf", "question": "What are accelerators and how do they help expert users?", "pages": [35, 36]}
+]

@@ -1,11 +1,12 @@
+import secrets
 from collections.abc import Callable, Iterator
 
 import pytest
 from fakes.embedder import FakeEmbedder
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 import app.accounts.models  # noqa: F401  (registers the accounts tables on Base)
 import app.ingest.models  # noqa: F401  (registers the document tables on Base)
@@ -34,6 +35,33 @@ def engine(monkeypatch: pytest.MonkeyPatch):
     Base.metadata.create_all(engine)
     monkeypatch.setattr(db_session, "get_engine", lambda: engine)
     yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def postgres(monkeypatch: pytest.MonkeyPatch):
+    """Real Postgres for tests that need pgvector: a throwaway schema, dropped afterwards.
+
+    Uses TEST_DATABASE_URL (a Neon `test` branch); the test is skipped when it is not set.
+    Every session the app opens uses it instead of SQLite.
+    """
+    url = get_settings().test_database_url
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is not set")
+    schema = f"test_{secrets.token_hex(6)}"
+    # Every statement names the schema itself; a search_path setting is ignored by Neon, so
+    # relying on it once sent test rows into the real tables.
+    engine = create_engine(db_session.sqlalchemy_url(url), poolclass=NullPool).execution_options(
+        schema_translate_map={None: schema}
+    )
+    with engine.begin() as connection:
+        connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public"))
+        connection.execute(text(f"CREATE SCHEMA {schema}"))
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(db_session, "get_engine", lambda: engine)
+    yield engine
+    with engine.begin() as connection:
+        connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
     engine.dispose()
 
 
@@ -69,8 +97,8 @@ def build_pdf(pages: list[str]) -> bytes:
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]
     kids = []
-    for text in pages:
-        content = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET" if text else ""
+    for page_text in pages:
+        content = f"BT /F1 12 Tf 72 720 Td ({page_text}) Tj ET" if page_text else ""
         objects.append(f"<< /Length {len(content)} >>\nstream\n{content}\nendstream")
         objects.append(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
