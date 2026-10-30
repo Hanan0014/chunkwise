@@ -47,12 +47,34 @@ QUESTIONS_PER_CALL = 5  # two calls of five keep each call under about 4k tokens
 MAX_ATTEMPTS = 3  # tries per call while the replies are malformed
 SPARE_QUESTIONS = 1  # asked for on top of what is missing; far cheaper than a retry
 MAX_RATE_LIMIT_WAITS = 3
+MIN_QUESTIONS = 5  # if fewer pass the grounding check, the quiz fails rather than ship
+MAX_EXTRA_CALLS = 8  # grounding, per group: check, its retry, one replacement call, recheck
 MAX_WAIT_SECONDS = 30
 
 SYSTEM_PROMPT = (
     "You write multiple-choice questions for university students. Use only the lecture "
     "excerpts you are given, never outside knowledge. Reply with JSON only."
 )
+
+CHECK_SYSTEM_PROMPT = (
+    "You check quiz questions against lecture text. Judge only from the text given, never "
+    "outside knowledge. Reply with JSON only."
+)
+
+CHECK_PROMPT = """For each question below, decide whether it is supported by the lecture text of \
+its page.
+
+A question is supported only if all three hold:
+1. The correct answer is stated in, or follows directly from, that page's text.
+2. No other option is also correct according to that text.
+3. Answering needs nothing beyond that text and plain common sense.
+
+Reply in exactly this JSON shape, with one verdict for every question:
+{{"verdicts": [{{"question": 1, "supported": true, "reason": "one short sentence"}}]}}
+
+{pages}
+
+{questions}"""
 
 PROMPT = """Write {count} multiple-choice questions at {level} level.
 
@@ -141,9 +163,28 @@ def generate_quiz(
     session.commit()  # end the read so no database connection is held during the slow LLM calls
 
     usage = _Usage()
+    groups = [chunks[0::2], chunks[1::2] or chunks]
+    drafts = []
+    for group in groups:
+        drafts.append(_questions_for(group, QUESTIONS_PER_CALL, level, llm, sleep, usage))
+        if len(drafts[-1]) < QUESTIONS_PER_CALL:
+            raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
+
+    # Grounding, per group: drop what the cited page does not support, then one replacement round.
     questions: list[Question] = []
-    for group in (chunks[0::2], chunks[1::2] or chunks):
-        questions += _questions_for(group, QUESTIONS_PER_CALL, level, llm, sleep, usage)
+    for group, draft in zip(groups, drafts, strict=True):
+        kept = _supported(group, draft, llm, sleep, usage)
+        missing = QUESTIONS_PER_CALL - len(kept)
+        if missing:
+            extra = _questions_for(
+                group, missing, level, llm, sleep, usage, attempts=1, avoid=draft
+            )
+            kept += _supported(group, extra, llm, sleep, usage)
+        questions += kept
+    if len(questions) < MIN_QUESTIONS:
+        raise QuizGenerationFailed(
+            "The slides did not support enough questions. Please try another level or PDF."
+        )
 
     record = Quiz(
         document_id=document_id,
@@ -254,12 +295,17 @@ def _questions_for(
     llm: LLMClient,
     sleep: Callable[[float], None],
     usage: _Usage,
+    attempts: int = MAX_ATTEMPTS,
+    avoid: list[Question] | tuple = (),
 ) -> list[Question]:
-    """Ask until `wanted` valid questions about these chunks exist, keeping valid ones each time."""
+    """Up to `wanted` valid questions about these chunks, keeping valid ones from every try.
+
+    Fewer come back if the tries run out. Questions in `avoid` are not asked again.
+    """
     pages = {chunk.page_number for chunk in chunks}
     excerpts = "\n\n".join(f"[Page {chunk.page_number}]\n{chunk.text}" for chunk in chunks)
     found: list[Question] = []
-    for _ in range(MAX_ATTEMPTS):
+    for _ in range(attempts):
         prompt = PROMPT.format(
             count=wanted - len(found) + SPARE_QUESTIONS,
             level=level.capitalize(),
@@ -268,17 +314,81 @@ def _questions_for(
         )
         reply = _ask(llm, prompt, sleep, usage)
         if reply is not None:
-            found += _valid_questions(reply, pages, level, found)
+            found += _valid_questions(reply, pages, level, [*avoid, *found])
         if len(found) >= wanted:
-            return found[:wanted]
-    raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
+            break
+    return found[:wanted]
 
 
-def _ask(llm: LLMClient, prompt: str, sleep: Callable[[float], None], usage: _Usage) -> str | None:
+def _supported(
+    chunks: list[retrieval.RetrievedChunk],
+    questions: list[Question],
+    llm: LLMClient,
+    sleep: Callable[[float], None],
+    usage: _Usage,
+) -> list[Question]:
+    """Only the questions one check call finds supported by their cited page.
+
+    Each question is checked against the text it was written from: these chunks on its page.
+    A question with no verdict counts as unsupported.
+    """
+    if not questions:
+        return []
+    cited = sorted({q.source_page for q in questions})
+    pages = "\n\n".join(
+        f"Lecture text, page {page}:\n"
+        + "\n".join(chunk.text for chunk in chunks if chunk.page_number == page)
+        for page in cited
+    )
+    listed = "\n\n".join(
+        f"Question {n} (page {q.source_page})\n{q.question}\n"
+        + "Options: "
+        + " | ".join(f"{letter}. {o}" for letter, o in zip("ABCD", q.options, strict=True))
+        + f"\nCorrect answer: {q.options[q.correct_option]}"
+        for n, q in enumerate(questions, start=1)
+    )
+    prompt = CHECK_PROMPT.format(pages=pages, questions=listed)
+    for _ in range(2):  # a malformed reply is asked again once
+        verdicts = _parse_verdicts(_ask(llm, prompt, sleep, usage, CHECK_SYSTEM_PROMPT))
+        if verdicts is not None:
+            break
+    else:
+        raise QuizGenerationFailed(
+            "Could not check the questions against the slides. Please try again."
+        )
+    return [q for n, q in enumerate(questions, start=1) if verdicts.get(n) is True]
+
+
+def _parse_verdicts(text: str | None) -> dict[int, bool] | None:
+    """Question number to supported, or None when the reply cannot be read at all."""
+    if text is None:
+        return None
+    try:
+        items = json.loads(text)["verdicts"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None
+    if not isinstance(items, list):
+        return None
+    return {
+        item["question"]: item["supported"]
+        for item in items
+        if isinstance(item, dict)
+        and isinstance(item.get("question"), int)
+        and isinstance(item.get("supported"), bool)
+    }
+
+
+def _ask(
+    llm: LLMClient,
+    prompt: str,
+    sleep: Callable[[float], None],
+    usage: _Usage,
+    system: str = SYSTEM_PROMPT,
+) -> str | None:
     """The reply text, or None when the model broke the JSON. Waits out rate limits, a few times."""
     for waits in range(MAX_RATE_LIMIT_WAITS + 1):
         try:
-            reply = llm.complete_json(SYSTEM_PROMPT, prompt)
+            reply = llm.complete_json(system, prompt)
         except RateLimited as exc:
             if waits == MAX_RATE_LIMIT_WAITS:
                 raise QuizGenerationFailed(

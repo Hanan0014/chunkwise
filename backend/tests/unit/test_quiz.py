@@ -1,9 +1,10 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
 from fakes.embedder import FakeEmbedder
-from fakes.llm import FakeLLM, questions_json
+from fakes.llm import FakeLLM, questions_json, verdicts_json
 from sqlalchemy.orm import Session
 
 from app import ingest, quiz
@@ -46,14 +47,16 @@ def test_generates_ten_valid_questions_across_the_document(session: Session, mak
     generated = quiz.generate_quiz(session, owner, document, llm)
 
     assert len(generated.questions) == 10
-    assert len(llm.prompts) == 2  # two calls of five questions
-    assert all(prompt.count("[Page ") == 5 for prompt in llm.prompts)
+    generation = [p for p in llm.prompts if "multiple-choice" in p]
+    assert len(generation) == 2  # two calls of five questions
+    assert all(prompt.count("[Page ") == 5 for prompt in generation)
+    assert len(llm.prompts) == 4  # plus one grounding check per group of five
     assert len({q.source_page for q in generated.questions}) >= 8  # spread, not one page
     for q in generated.questions:
         assert len(q.options) == 4
         assert q.options[q.correct_option].startswith("Right answer")  # shuffled, still right
     assert quiz.get_quiz(session, owner, generated.id) == generated
-    assert (generated.level, generated.model, generated.llm_calls) == ("medium", "fake", 2)
+    assert (generated.level, generated.model, generated.llm_calls) == ("medium", "fake", 4)
     assert generated.prompt_tokens > 0 and generated.completion_tokens > 0
 
 
@@ -112,7 +115,7 @@ def test_recovers_from_bad_output_and_asks_only_for_what_is_missing(
     generated = quiz.generate_quiz(session, owner, document, llm, sleep=_NoSleep())
 
     assert len(generated.questions) == 10
-    assert len(llm.prompts) == 3
+    assert len(llm.prompts) == 5  # bad try, two good generation calls, two checks
 
 
 def test_keeps_valid_questions_and_asks_again_for_the_rest(session: Session, make_pdf) -> None:
@@ -186,7 +189,8 @@ def test_every_question_carries_the_requested_level(session: Session, make_pdf, 
     assert generated.level == level
     assert all(q.level == level for q in generated.questions)
     assert all(q.level == level for q in quiz.get_quiz(session, owner, generated.id).questions)
-    for prompt in llm.prompts:  # the model is given this level's rubric and no other
+    generation = [p for p in llm.prompts if "multiple-choice" in p]
+    for prompt in generation:  # the model is given this level's rubric and no other
         assert quiz.RUBRICS[level] in prompt
         assert not any(quiz.RUBRICS[other] in prompt for other in quiz.RUBRICS if other != level)
 
@@ -197,3 +201,98 @@ def test_the_rubrics_doc_matches_the_prompt() -> None:
 
     for rubric in quiz.RUBRICS.values():
         assert rubric in words
+
+
+def _verdicts(*unsupported: int) -> str:
+    """A check reply for five questions; the numbers listed (1 to 5) are unsupported."""
+    return verdicts_json([n not in unsupported for n in range(1, 6)])
+
+
+def test_each_check_sees_its_questions_with_page_text_and_answer(
+    session: Session, make_pdf
+) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM()
+
+    generated = quiz.generate_quiz(session, owner, document, llm)
+
+    checks = llm.prompts[2:]  # one per group, numbered from 1 in each
+    halves = (generated.questions[:5], generated.questions[5:])
+    for check, questions in zip(checks, halves, strict=True):
+        for number, q in enumerate(questions, start=1):
+            assert f"Question {number} (page {q.source_page})" in check
+            assert q.question in check
+            assert f"Correct answer: {q.options[q.correct_option]}" in check
+            assert f"Lecture text, page {q.source_page}:" in check
+            assert f"Topic {q.source_page} idea{q.source_page}w0" in check  # that page's text
+
+
+def test_unsupported_questions_are_dropped_and_replaced(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM([None, None, _verdicts(2)])  # the first group's second question fails
+
+    generated = quiz.generate_quiz(session, owner, document, llm)
+
+    dropped = re.findall(r"^Question 2 \(page \d+\)\n(.*)$", llm.prompts[2], re.M)[0]
+    assert len(generated.questions) == 10
+    assert dropped not in [q.question for q in generated.questions]
+    assert "Write 2 multiple-choice" in llm.prompts[3]  # one missing plus one spare
+    assert len(llm.prompts) == 2 + 1 + 2 + 1  # generate both, check, replace and recheck, check
+
+
+def test_a_quiz_ships_short_when_replacements_also_fail(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM(
+        [None, None, _verdicts(1), None, verdicts_json([False]), _verdicts(5), None]
+        + [verdicts_json([False])]
+    )
+
+    generated = quiz.generate_quiz(session, owner, document, llm)
+
+    assert len(generated.questions) == 8
+    assert quiz.get_quiz(session, owner, generated.id).questions == generated.questions
+
+
+def test_a_question_without_a_verdict_counts_as_unsupported(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    four_verdicts = json.dumps({"verdicts": json.loads(_verdicts())["verdicts"][:4]})
+    llm = FakeLLM([None, None, four_verdicts, None, verdicts_json([False])])
+
+    generated = quiz.generate_quiz(session, owner, document, llm)
+
+    assert len(generated.questions) == 9
+
+
+def test_a_malformed_check_is_retried_once(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM([None, None, "not json at all"])
+
+    generated = quiz.generate_quiz(session, owner, document, llm)
+
+    assert len(generated.questions) == 10
+    assert len(llm.prompts) == 5  # two generation calls, a broken check, its retry, one check
+
+
+def test_a_check_that_stays_malformed_fails_the_quiz(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    llm = FakeLLM([None, None, BadOutput("broken"), json.dumps({"verdicts": "yes"})])
+
+    with pytest.raises(quiz.QuizGenerationFailed, match="check"):
+        quiz.generate_quiz(session, owner, document, llm, sleep=_NoSleep())
+
+
+def test_extra_calls_for_the_check_are_capped(session: Session, make_pdf) -> None:
+    owner = _user(session)
+    document = _ready_document(session, owner, make_pdf)
+    none_pass = _verdicts(1, 2, 3, 4, 5)
+    llm = FakeLLM([None, None, none_pass, None, none_pass, none_pass, None, none_pass])
+
+    with pytest.raises(quiz.QuizGenerationFailed, match="did not support enough"):
+        quiz.generate_quiz(session, owner, document, llm, sleep=_NoSleep())
+    assert len(llm.prompts) - 2 <= quiz.MAX_EXTRA_CALLS

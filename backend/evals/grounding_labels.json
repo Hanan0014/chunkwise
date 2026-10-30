@@ -1,0 +1,162 @@
+[
+  {
+    "id": 1,
+    "pdf": "10-Evaluation.pdf",
+    "level": "medium",
+    "question": "What does evaluation primarily focus on when assessing an interactive system?",
+    "options": [
+      "Checking if the system's code runs without errors",
+      "Verifying compliance with industry standards",
+      "Counting the number of features the system includes",
+      "Measuring how well the system satisfies user needs and usability goals"
+    ],
+    "correct_option": 3,
+    "explanation": "Evaluation is defined as assessing how well a system meets user needs, usability goals, and overall experience objectives.",
+    "source_page": 3,
+    "supported": true
+  },
+  {
+    "id": 2,
+    "pdf": "10-Evaluation.pdf",
+    "level": "medium",
+    "question": "Which model\u2011based method estimates how long an expert user will take to perform a task by counting keystrokes and mental operations?",
+    "options": [
+      "Heuristic Evaluation",
+      "GOMS Model",
+      "Fitts's Law",
+      "Keystroke\u2011Level Model"
+    ],
+    "correct_option": 3,
+    "explanation": "The Keystroke\u2011Level Model is a simplified version of GOMS that predicts execution time for expert users by counting keystrokes and mental steps.",
+    "source_page": 21,
+    "supported": true
+  },
+  {
+    "id": 3,
+    "pdf": "10-Evaluation.pdf",
+    "level": "medium",
+    "question": "According to research, how does increasing the number of evaluators affect the proportion of usability problems found in a heuristic evaluation?",
+    "options": [
+      "The proportion of problems found rises sharply at first then levels off",
+      "The proportion stays constant regardless of evaluator count",
+      "More evaluators always find every problem",
+      "Adding evaluators reduces the number of problems discovered"
+    ],
+    "correct_option": 0,
+    "explanation": "The cited curve shows that the proportion of problems found increases quickly with a few evaluators and then plateaus.",
+    "source_page": 41,
+    "supported": true
+  },
+  {
+    "id": 4,
+    "pdf": "10-Evaluation.pdf",
+    "level": "medium",
+    "question": "In a typical usability evaluation team, what is the main role of the coordinator?",
+    "options": [
+      "Identify technical constraints and learn from errors",
+      "Manage the process and keep discussion on track",
+      "Develop the prototype being tested",
+      "Provide the ground truth on ease of use"
+    ],
+    "correct_option": 1,
+    "explanation": "The coordinator is responsible for managing the evaluation process and ensuring discussions stay focused.",
+    "source_page": 54,
+    "supported": true
+  },
+  {
+    "id": 5,
+    "pdf": "10-Evaluation.pdf",
+    "level": "medium",
+    "question": "Which of the following is a limitation of using quantitative performance metrics in usability testing?",
+    "options": [
+      "They give exact numbers for success rates",
+      "They remove all subjectivity from the results",
+      "They can pinpoint why an error occurred",
+      "They require a controlled environment for accuracy"
+    ],
+    "correct_option": 3,
+    "explanation": "Quantitative metrics need a strictly controlled environment to ensure the data is accurate, and they do not explain error causes.",
+    "source_page": 71,
+    "supported": true
+  },
+  {
+    "id": 6,
+    "pdf": "10-Evaluation.pdf",
+    "level": "hard",
+    "question": "When planning an early-stage usability assessment without a working prototype, which method offers the most reliable prediction of task completion time for expert users?",
+    "options": [
+      "Heuristic evaluation with multiple evaluators",
+      "GOMS model analysis",
+      "Keystroke-Level Model (KLM)",
+      "Fitts's Law calculation"
+    ],
+    "correct_option": 2,
+    "explanation": "KLM is described as a simpler version of GOMS specifically used to estimate execution time for expert users.",
+    "source_page": 21,
+    "supported": true
+  },
+  {
+    "id": 7,
+    "pdf": "10-Evaluation.pdf",
+    "level": "hard",
+    "question": "A team wants to maximize the number of usability problems discovered while keeping evaluator count low. Based on the presented data, which strategy best balances these goals?",
+    "options": [
+      "Run a full quantitative performance test with many participants.",
+      "Employ three evaluators for heuristic evaluation.",
+      "Use a single expert evaluator to conduct a thorough heuristic review.",
+      "Combine two evaluators with a model\u2011based analytical prediction."
+    ],
+    "correct_option": 1,
+    "explanation": "The curve shows that three evaluators capture a large proportion of problems without the diminishing returns of larger groups.",
+    "source_page": 41,
+    "supported": true
+  },
+  {
+    "id": 8,
+    "pdf": "10-Evaluation.pdf",
+    "level": "hard",
+    "question": "In a mixed-method evaluation, the coordinator must ensure the discussion stays focused while also capturing users' subjective satisfaction. Which participant composition best satisfies both needs?",
+    "options": [
+      "One coordinator, three users, and no designers/developers.",
+      "Two coordinators, one user, and two designers/developers.",
+      "Two coordinators, two users, and one designer/developer.",
+      "One coordinator, two users, and three designers/developers."
+    ],
+    "correct_option": 3,
+    "explanation": "The recommended minimum counts are 1 coordinator, 2+ users for ground truth, and 2\u20133 designers/developers to address technical issues.",
+    "source_page": 54,
+    "supported": true
+  },
+  {
+    "id": 9,
+    "pdf": "10-Evaluation.pdf",
+    "level": "hard",
+    "question": "If an evaluation yields a high error rate but the time\u2011on\u2011task data is low, which limitation of quantitative performance metrics is most likely responsible for the lack of insight?",
+    "options": [
+      "Metrics are too subjective to reveal error causes.",
+      "Quantitative data does not explain why errors occurred.",
+      "Controlled environments mask real\u2011world timing variations.",
+      "Success rates dominate the interpretation of results."
+    ],
+    "correct_option": 1,
+    "explanation": "The excerpt notes that quantitative metrics do not explain the cause of an error, only that it happened.",
+    "source_page": 71,
+    "supported": true
+  },
+  {
+    "id": 10,
+    "pdf": "10-Evaluation.pdf",
+    "level": "hard",
+    "question": "When comparing heuristic evaluation to model\u2011based analytical methods, which factor most strongly favors the use of model\u2011based methods for early design decisions?",
+    "options": [
+      "They provide direct insight into users' subjective satisfaction.",
+      "They require fewer human evaluators, reducing cost.",
+      "They automatically identify all usability problems in an interface.",
+      "They can predict performance without a live prototype or participants."
+    ],
+    "correct_option": 3,
+    "explanation": "Model\u2011based methods use mathematical models to predict user interaction without needing a live prototype or participants.",
+    "source_page": 21,
+    "supported": true
+  }
+]
