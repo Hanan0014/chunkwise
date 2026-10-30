@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useState } from "react";
 
 import { request } from "./api";
 import DocumentSearch from "./DocumentSearch";
+import QuizPanel from "./QuizPanel";
 
 type Document = {
   id: number;
@@ -95,6 +96,7 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
                 </button>
               )}
               {searching === document.id && <DocumentSearch documentId={document.id} token={token} />}
+              {document.status === "ready" && <QuizPanel documentId={document.id} token={token} />}
             </li>
           ))}
         </ul>
