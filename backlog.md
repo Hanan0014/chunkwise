@@ -1,6 +1,6 @@
 # Chunkwise: v1 Backlog
 
-One file, all 17 items, in build order. Each item names its **Blocked by**: don't start an item until every item it's blocked by has passed its **Test gate**. Full context lives in `plan.md` (scope, decisions, timeline) and `CLAUDE.md` (working agreement). Detailed step-by-step versions of these same items are in `.scratch/chunkwise-v1/issues/`; this file is the reviewable, one-glance backlog.
+One file, all 18 items, in build order. Each item names its **Blocked by**: don't start an item until every item it's blocked by has passed its **Test gate**. Full context lives in `plan.md` (scope, decisions, timeline) and `CLAUDE.md` (working agreement). Detailed step-by-step versions of these same items are in `.scratch/chunkwise-v1/issues/`; this file is the reviewable, one-glance backlog.
 
 **Rule:** an item is not done when the code is written — it's done when its Test gate passes. Don't start the next item until then.
 
@@ -24,9 +24,10 @@ One file, all 17 items, in build order. Each item names its **Blocked by**: don'
 | 14 | Eval harness | You | 8 | 11, 13 |
 | 15 | Quality gate | You | 6 | 14 |
 | 16 | Limits for 11 users | Agent | 4 | 12 |
-| 17 | Pilot with 3 classmates | You | 5 | 15, 16 |
+| 17 | Pilot with 3 classmates | You | 5 | 15, 16, 18 |
+| 18 | Modules: group PDFs, quiz one PDF or the whole module (added 2026-10-30) | You + Agent | 6 | 13 |
 
-**Total: about 86 hours.**
+**Total: about 92 hours** (86 planned + 6 for ticket 18).
 
 ---
 
@@ -382,7 +383,7 @@ Automated tests pass for: allowed, over-user-limit, over-global-cap, new-day-res
 ---
 
 ## 17 — Pilot with 3 classmates
-**Owner:** You  **Estimate:** about 5 hours  **Blocked by:** 15 Quality gate, 16 Limits for 11 users
+**Owner:** You  **Estimate:** about 5 hours  **Blocked by:** 15 Quality gate, 16 Limits for 11 users, 18 Modules
 
 **Description (what it's for)**
 Invite 3 classmates, watch them use the product, fix what blocks them, then check every v1 done-criterion in plan.md with evidence.
@@ -397,5 +398,27 @@ Invite 3 classmates, watch them use the product, fix what blocks them, then chec
 
 **Test gate — must pass before starting the next item**
 All 4 v1 done-criteria from plan.md section 8 are checked off with concrete evidence (numbers, screenshots or links), and the go/no-go decision is written down.
+
+---
+
+## 18 — Modules: group PDFs, quiz one PDF or the whole module
+**Owner:** You + Agent  **Estimate:** about 6 hours  **Blocked by:** 13 Grounding check
+
+**Description (what it's for)**
+Added 2026-10-30 at the owner's request. A student groups a module's lecture PDFs (for example "HCI") and generates a quiz from one PDF, as before, or from all ready PDFs in the module, to test the whole module.
+
+**Constraints**
+- Same token budget as one PDF: 10 questions in 2 calls, each under about 4k tokens
+- Built after the grounding check, because a quiz across many PDFs gives the model more room to drift outside the slides
+
+**Acceptance criteria**
+- [ ] Only the owner can see or use a module
+- [ ] A quiz from one PDF still works as before
+- [ ] A module quiz covers every ready PDF in the module
+- [ ] Every module-quiz question names its PDF and page
+- [ ] No call exceeds about 4k tokens; tokens per module quiz recorded
+
+**Test gate — must pass before starting the next item**
+Automated tests pass for owner-only modules and for a 3-PDF module quiz citing all 3 PDFs. Manual: create a module, upload two PDFs into it, generate a module quiz on the live site.
 
 ---

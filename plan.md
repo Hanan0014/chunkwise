@@ -29,7 +29,7 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 
 ## 4. Scope
 
-**In v1:** PDF upload and parsing, page-aware chunking, HF embeddings + pgvector search, MCQ generation with one free model (Groq), grounding check, take-quiz UI, invite-code accounts (JWT), eval script, minimal React UI (login, library, quiz, results).
+**In v1:** modules that group a module's PDFs, with a quiz from one PDF or the whole module (T18, added 2026-10-30), PDF upload and parsing, page-aware chunking, HF embeddings + pgvector search, MCQ generation with one free model (Groq), grounding check, take-quiz UI, invite-code accounts (JWT), eval script, minimal React UI (login, library, quiz, results).
 
 **Out of v1 (v2 candidates):** hybrid search + reranker, gateway with fallback/Redis cache/rate limits, PPTX, Google sign-in, difficulty inference, flashcards, public `/ask`, observability, public launch, mobile app.
 
@@ -90,6 +90,7 @@ Full text in `CLAUDE.md`. In short: think before coding, simplicity first, surgi
 | Groq model (T10, 2026-10-30) | `openai/gpt-oss-120b` with `reasoning_effort: low`. Llama 3.3 70B is no longer offered by Groq; the available text models were gpt-oss-20b, gpt-oss-120b and qwen3.8-27b. Both gpt-oss models gave 10 valid questions on all 3 test PDFs; 120b wrote more "understand and apply" questions (20b leaned to recall) at about the same token cost, and both share the same free-tier limits. `reasoning_effort: low` cut the reply from 1,284 to 401 tokens on one call (hidden thinking counts as output). Prompt v1.1 forbids mentioning pages or "the excerpt" (leaks fell to 1 of 30), and each call asks for 1 spare question so one rejected question does not cost a full retry: every quiz then took 2 calls. Measured per quiz: 3.0k-4.7k tokens, largest call 2,585 tokens, about 5.5 s from the laptop. |
 | Difficulty levels (T11, 2026-10-30) | Rubrics live in `docs/DIFFICULTY.md` with two example questions per level; the prompt uses the same rubric text (`quiz.RUBRICS`). The student picks the level (`POST /documents/{id}/quizzes` with `{"level": "easy" | "medium" | "hard"}`, default medium); it is stored on the quiz and on every question (migration 0007; existing questions become medium, which they were). The model does not label levels itself: the stored level is the one requested, and the owner checks by reading that Hard is harder. |
 | T11 ownership (2026-10-30) | The agent writes the rubrics, code and tests; the owner judges step 4 (is Hard visibly harder than Easy) and the verdict goes into the notes. |
+| Modules added to v1 (T18, 2026-10-30) | After trying T11 the owner asked for modules: a student groups a module's lecture PDFs and generates a quiz from one PDF or from all of them. Added as ticket 18, built after the grounding check (T13) because a quiz across many PDFs gives the model more room to drift outside the slides, and before the pilot (T17) so classmates can try it. Same token budget: 10 questions in 2 calls. |
 
 ## 7. Free-tier constraints (checked Sept 2026, recheck before relying)
 
@@ -131,7 +132,8 @@ Status: APPROVED. Published as files. Tracker: local files. Hand-owned tickets a
 | 14 | Eval harness: golden PDFs, automated scores | 11, 13 | You | 8 |
 | 15 | Quality gate: review 50 questions, tune to 85% | 14 | You | 6 |
 | 16 | Limits for 11 users: daily cap, 7-day delete, notice | 12 | Agent | 4 |
-| 17 | Pilot with 3 classmates + go/no-go | 15, 16 | You | 5 |
+| 17 | Pilot with 3 classmates + go/no-go | 15, 16, 18 | You | 5 |
+| 18 | Modules: group PDFs, quiz one PDF or the whole module | 13 | You + Agent | 6 |
 
 Critical path: 01 -> 02 -> 03 -> 04 -> 05 -> 08 -> 09 -> 10 -> 13 -> 14 -> 15 -> 17.
 Work the frontier: start any ticket whose blockers are all done.
