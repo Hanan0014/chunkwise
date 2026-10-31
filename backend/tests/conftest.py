@@ -5,7 +5,7 @@ import pytest
 from fakes.embedder import FakeEmbedder
 from fakes.llm import FakeLLM
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool, StaticPool
 
@@ -35,6 +35,8 @@ def engine(monkeypatch: pytest.MonkeyPatch):
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
+    # SQLite ignores ON DELETE CASCADE unless asked; Postgres always honours it.
+    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     Base.metadata.create_all(engine)
     monkeypatch.setattr(db_session, "get_engine", lambda: engine)
     yield engine

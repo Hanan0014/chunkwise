@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app import quiz
+from app import limits, quiz
 from app.adapters.llm import GroqClient, LLMClient
 from app.config import get_settings
 from app.web.auth import CurrentAccount, DbSession
@@ -58,6 +58,10 @@ def generate_quiz(
     llm: Annotated[LLMClient, Depends(get_llm)],
     level: Annotated[quiz.Level, Body(embed=True)] = "medium",
 ) -> QuizResponse:
+    try:
+        limits.check_quiz(session, account.id)
+    except limits.LimitReached as exc:  # its message is written for the student
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     try:
         generated = quiz.generate_quiz(session, account.id, document_id, llm, level)
     except tuple(_GENERATE_ERRORS) as exc:
@@ -153,3 +157,15 @@ def _attempt_response(attempt: quiz.AttemptView) -> AttemptResponse:
             for r in attempt.results
         ],
     )
+
+
+class AllowanceResponse(BaseModel):
+    used: int
+    per_day: int
+    left: int
+    class_has_budget: bool
+
+
+@router.get("/quiz-allowance")
+def quiz_allowance(account: CurrentAccount, session: DbSession) -> AllowanceResponse:
+    return AllowanceResponse(**limits.quiz_allowance(session, account.id).__dict__)

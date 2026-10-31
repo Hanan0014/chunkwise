@@ -1,0 +1,92 @@
+"""Limits module: may this student generate a quiz now; purge expired data.
+
+Daily counters (read from the quizzes each day produced), the class-wide token budget and the
+7-day retention are hidden in here. The numbers and their math are in the decisions log (T16).
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.ingest.models import Document
+from app.quiz.models import Quiz
+
+QUIZZES_PER_STUDENT_PER_DAY = 3
+DAILY_TOKEN_BUDGET = 160_000  # Groq's 200k a day, less 40k kept for eval runs
+RETENTION = timedelta(days=7)
+
+
+class LimitReached(Exception):
+    """The message is safe to show to the student."""
+
+
+class StudentLimitReached(LimitReached):
+    def __init__(self) -> None:
+        super().__init__(
+            f"You have used your {QUIZZES_PER_STUDENT_PER_DAY} quizzes for today. "
+            "Come back tomorrow (the count resets at 5:30 am Sri Lanka time)."
+        )
+
+
+class ClassLimitReached(LimitReached):
+    def __init__(self) -> None:
+        super().__init__(
+            "The class has used today's free AI allowance. Please come back tomorrow "
+            "(it resets at 5:30 am Sri Lanka time)."
+        )
+
+
+@dataclass(frozen=True)
+class Allowance:
+    used: int
+    per_day: int
+    left: int
+    class_has_budget: bool
+
+
+def quiz_allowance(session: Session, owner_id: int, now: datetime | None = None) -> Allowance:
+    """How many quizzes this student has made today (UTC) and whether the class budget is left."""
+    since = _start_of_day(now)
+    used = session.scalar(
+        select(func.count(Quiz.id))
+        .join(Document, Quiz.document_id == Document.id)
+        .where(Document.owner_id == owner_id, Quiz.created_at >= since)
+    )
+    spent = session.scalar(
+        select(func.coalesce(func.sum(Quiz.prompt_tokens + Quiz.completion_tokens), 0)).where(
+            Quiz.created_at >= since
+        )
+    )
+    return Allowance(
+        used=used,
+        per_day=QUIZZES_PER_STUDENT_PER_DAY,
+        left=max(QUIZZES_PER_STUDENT_PER_DAY - used, 0),
+        class_has_budget=spent < DAILY_TOKEN_BUDGET,
+    )
+
+
+def check_quiz(session: Session, owner_id: int, now: datetime | None = None) -> None:
+    """Raise if this student may not generate another quiz today."""
+    allowance = quiz_allowance(session, owner_id, now)
+    if not allowance.class_has_budget:
+        raise ClassLimitReached
+    if allowance.left == 0:
+        raise StudentLimitReached
+
+
+def purge_expired(session: Session, now: datetime | None = None) -> int:
+    """Delete documents uploaded more than 7 days ago, with everything made from them.
+
+    The database cascades the delete to pages, chunks, quizzes, questions and attempts.
+    Returns how many documents were deleted.
+    """
+    cutoff = (now or datetime.now(UTC)) - RETENTION
+    removed = session.execute(delete(Document).where(Document.created_at < cutoff)).rowcount
+    session.commit()
+    return removed
+
+
+def _start_of_day(now: datetime | None) -> datetime:
+    return (now or datetime.now(UTC)).replace(hour=0, minute=0, second=0, microsecond=0)
