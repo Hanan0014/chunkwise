@@ -1,6 +1,6 @@
 # Chunkwise: v1 Backlog
 
-One file, all 18 items, in build order. Each item names its **Blocked by**: don't start an item until every item it's blocked by has passed its **Test gate**. Full context lives in `plan.md` (scope, decisions, timeline) and `CLAUDE.md` (working agreement). Detailed step-by-step versions of these same items are in `.scratch/chunkwise-v1/issues/`; this file is the reviewable, one-glance backlog.
+One file, all 19 items, in build order. Each item names its **Blocked by**: don't start an item until every item it's blocked by has passed its **Test gate**. Full context lives in `plan.md` (scope, decisions, timeline) and `CLAUDE.md` (working agreement). Detailed step-by-step versions of these same items are in `.scratch/chunkwise-v1/issues/`; this file is the reviewable, one-glance backlog.
 
 **Rule:** an item is not done when the code is written — it's done when its Test gate passes. Don't start the next item until then.
 
@@ -24,10 +24,11 @@ One file, all 18 items, in build order. Each item names its **Blocked by**: don'
 | 14 | Eval harness | You | 8 | 11, 13 |
 | 15 | Quality gate | You | 6 | 14 |
 | 16 | Limits for 11 users | Agent | 4 | 12 |
-| 17 | Pilot with 3 classmates | You | 5 | 15, 16, 18 |
+| 17 | Pilot with 3 classmates | You | 5 | 15, 16, 18, 19 |
 | 18 | Modules: group PDFs, quiz one PDF or the whole module (added 2026-10-30) | You + Agent | 6 | 13 |
+| 19 | Redesign the frontend from the HCI course's principles (added 2026-10-31) | Agent | 6 | 18 |
 
-**Total: about 92 hours** (86 planned + 6 for ticket 18).
+**Total: about 98 hours** (86 planned + 6 for ticket 18 + 6 for ticket 19).
 
 ---
 
@@ -383,7 +384,7 @@ Automated tests pass for: allowed, over-user-limit, over-global-cap, new-day-res
 ---
 
 ## 17 — Pilot with 3 classmates
-**Owner:** You  **Estimate:** about 5 hours  **Blocked by:** 15 Quality gate, 16 Limits for 11 users, 18 Modules
+**Owner:** You  **Estimate:** about 5 hours  **Blocked by:** 15 Quality gate, 16 Limits for 11 users, 18 Modules, 19 UI redesign
 
 **Description (what it's for)**
 Invite 3 classmates, watch them use the product, fix what blocks them, then check every v1 done-criterion in plan.md with evidence.
@@ -420,5 +421,27 @@ Added 2026-10-30 at the owner's request. A student groups a module's lecture PDF
 
 **Test gate — must pass before starting the next item**
 Automated tests pass for owner-only modules and for a 3-PDF module quiz citing all 3 PDFs. Manual: create a module, upload two PDFs into it, generate a module quiz on the live site.
+
+---
+
+## 19 — Redesign the frontend from the HCI course's principles
+**Owner:** Agent  **Estimate:** about 6 hours  **Blocked by:** 18 Modules
+
+**Description (what it's for)**
+Added 2026-10-31 at the owner's request. Turn the HCI lecture slides into a UI-design skill, audit the screens against it, and rebuild the frontend as a calm, responsive study app (light and dark) without changing behaviour.
+
+**Constraints**
+- The skill paraphrases principles; no lecture text is copied into git
+- No behaviour change: every existing flow keeps working
+
+**Acceptance criteria**
+- [ ] Skill written from all 11 lecture PDFs, in our own words
+- [ ] Every audit problem fixed or explicitly deferred
+- [ ] Works at 360, 768 and 1280 px without horizontal scrolling
+- [ ] Light and dark mode; text contrast meets WCAG AA
+- [ ] No behaviour change: every existing flow still works
+
+**Test gate — must pass before starting the next item**
+Screenshots at 360, 768 and 1280 px in light and dark mode; a keyboard-only run through upload, quiz and results; backend tests pass and the frontend builds.
 
 ---

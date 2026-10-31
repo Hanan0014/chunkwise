@@ -23,3 +23,4 @@ Invite 3 classmates, watch them use it, fix what blocks them, then check every d
 - 15 · Quality gate
 - 16 · Limits for 11 users
 - 18 · Modules: group PDFs, quiz one PDF or the whole module
+- 19 · Redesign the frontend from the HCI course's principles
