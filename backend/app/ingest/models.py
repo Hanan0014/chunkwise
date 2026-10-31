@@ -29,6 +29,7 @@ class Document(Base):
         ForeignKey("courses.id", ondelete="SET NULL"), index=True
     )
     filename: Mapped[str] = mapped_column(String(255))
+    position: Mapped[int] = mapped_column(default=0)  # the student's order; new uploads go last
     page_count: Mapped[int]
     status: Mapped[str] = mapped_column(String(20))  # queued, processing, ready or failed
     error: Mapped[str | None] = mapped_column(String(500))  # why it failed, shown to the student

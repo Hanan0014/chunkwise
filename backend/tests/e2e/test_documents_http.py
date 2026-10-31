@@ -61,3 +61,23 @@ def test_rejected_uploads_get_clear_messages(
     assert not_pdf.status_code == 400
     assert "not a readable PDF" in not_pdf.json()["detail"]
     assert client.get("/documents", headers=alice).json() == []
+
+
+def test_delete_and_reorder_over_http(client: TestClient, session: Session, make_pdf) -> None:
+    alice = _sign_up(client, session, "alice@example.com")
+    bob = _sign_up(client, session, "bob@example.com")
+    ids = [_upload(client, alice, n, make_pdf(["Alpha"])).json()["id"] for n in ("a.pdf", "b.pdf")]
+
+    reordered = client.put(
+        "/documents/order", json={"document_ids": [ids[1], ids[0]]}, headers=alice
+    )
+
+    assert reordered.status_code == 200
+    positions = {d["id"]: d["position"] for d in reordered.json()}
+    assert positions[ids[1]] < positions[ids[0]]
+    assert (
+        client.put("/documents/order", json={"document_ids": ids}, headers=bob).status_code == 404
+    )
+    assert client.delete(f"/documents/{ids[0]}", headers=bob).status_code == 404
+    assert client.delete(f"/documents/{ids[0]}", headers=alice).status_code == 204
+    assert [d["id"] for d in client.get("/documents", headers=alice).json()] == [ids[1]]

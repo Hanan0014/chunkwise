@@ -72,6 +72,7 @@ class DocumentSummary:
     status: str
     error: str | None
     course_id: int | None
+    position: int
     created_at: datetime
 
 
@@ -135,9 +136,11 @@ def add_document(
     if sum(1 for text in pages if not text) > len(pages) / 2:
         raise ScannedPdf
 
+    last = session.scalar(select(func.max(Document.position)).where(Document.owner_id == owner_id))
     document = Document(
         owner_id=owner_id,
         course_id=course_id,
+        position=(last or 0) + 1,
         filename=filename[:255],
         page_count=len(pages),
         status=QUEUED,
@@ -150,6 +153,29 @@ def add_document(
     )
     session.commit()  # the document and its pages are saved together, or not at all
     return _summary(document)
+
+
+def reorder_documents(session: Session, owner_id: int, document_ids: list[int]) -> None:
+    """Put the student's documents in this order. Every id must be one of theirs."""
+    documents = session.scalars(
+        select(Document).where(Document.id.in_(document_ids), Document.owner_id == owner_id)
+    ).all()
+    if len(documents) != len(set(document_ids)):
+        raise DocumentNotFound
+    position_of = {document_id: n for n, document_id in enumerate(document_ids, start=1)}
+    for document in documents:
+        document.position = position_of[document.id]
+    session.commit()
+
+
+def delete_document(session: Session, owner_id: int, document_id: int) -> None:
+    """Delete one of the student's documents. The database cascades the delete to its pages,
+    chunks, and the quizzes and attempts made from it alone."""
+    document = session.get(Document, document_id)
+    if document is None or document.owner_id != owner_id:
+        raise DocumentNotFound
+    session.delete(document)
+    session.commit()
 
 
 def list_documents(session: Session, owner_id: int) -> list[DocumentSummary]:
@@ -273,5 +299,6 @@ def _summary(document: Document) -> DocumentSummary:
         status=document.status,
         error=document.error,
         course_id=document.course_id,
+        position=document.position,
         created_at=document.created_at,
     )

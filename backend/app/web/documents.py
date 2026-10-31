@@ -51,6 +51,7 @@ class DocumentResponse(BaseModel):
     status: str
     error: str | None
     course_id: int | None
+    position: int
     created_at: datetime
 
 
@@ -159,3 +160,26 @@ def move_document(
     except ingest.CourseNotFound as exc:
         raise HTTPException(status_code=404, detail="Module not found.") from exc
     return DocumentResponse(**document.__dict__)
+
+
+class OrderRequest(BaseModel):
+    document_ids: list[int]  # the student's documents, first to last
+
+
+@router.put("/documents/order")
+def reorder_documents(
+    body: OrderRequest, account: CurrentAccount, session: DbSession
+) -> list[DocumentResponse]:
+    try:
+        ingest.reorder_documents(session, account.id, body.document_ids)
+    except ingest.DocumentNotFound as exc:
+        raise HTTPException(status_code=404, detail="Document not found.") from exc
+    return [DocumentResponse(**d.__dict__) for d in ingest.list_documents(session, account.id)]
+
+
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: int, account: CurrentAccount, session: DbSession) -> None:
+    try:
+        ingest.delete_document(session, account.id, document_id)
+    except ingest.DocumentNotFound as exc:
+        raise HTTPException(status_code=404, detail="Document not found.") from exc
