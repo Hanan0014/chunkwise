@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { API_URL, loadToken, request, saveToken } from "./api";
 import Welcome from "./AuthPanel";
+import ThemeToggle from "./ThemeToggle";
 import Workspace from "./Workspace";
 
 type ServerState = "checking" | "waking" | "ok" | "down";
@@ -86,6 +87,7 @@ export default function App() {
             </span>
             Chunkwise
           </div>
+          <ThemeToggle />
         </div>
       </header>
       {banner}

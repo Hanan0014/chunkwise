@@ -51,3 +51,7 @@ Screenshots at 360 px and 1280 px on Neon dev, signed in as a test student.
 
 ## Revision requested by the owner (2026-10-31)
 After viewing the first redesign the owner asked for a full restructure and a new palette: palette "Soft spring" (cornflower blue and muted green), and a ChatGPT-style sidebar of modules, with "+ New module" starting a module named after the first PDF uploaded (or a typed name). Decisions log: "UI revision after owner review".
+
+## Answer bug and theme (2026-10-31)
+- **Bug:** owner chose D, review showed C. Reproduced in headless Chrome: click D, press ↑ → C is selected. The hidden radio keeps focus after a mouse click, so arrow keys change the answer. Fixed in `QuizPanel` (pointer choices release focus). Checked end to end on the real app: click D, ↑↑, submit → server receives D; keyboard-only arrows still work. Server side covered by a new HTTP test.
+- **Theme:** black text on white by default; "Dark mode" toggle in the sidebar footer and on the welcome bar, remembered per browser.

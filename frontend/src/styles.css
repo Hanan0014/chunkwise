@@ -12,8 +12,8 @@
   --surface: #ffffff;
   --surface-2: #f6f8fc;
   --border: #d6deec;
-  --text: #141c2b;
-  --text-muted: #4a5568;
+  --text: #000000;
+  --text-muted: #3a3f47;
   --primary: #2f5fc4;
   --primary-hover: #264fa6;
   --on-primary: #ffffff;
@@ -36,30 +36,29 @@
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1320;
-    --side: #111a2b;
-    --surface: #161f31;
-    --surface-2: #1b2539;
-    --border: #2a3650;
-    --text: #e8edf6;
-    --text-muted: #a7b3c7;
-    --primary: #8fb1f5;
-    --primary-hover: #a9c3fa;
-    --on-primary: #0d1320;
-    --primary-soft: #1f2c47;
-    --primary-text: #a9c3fa;
-    --green: #8fd0a1;
-    --green-soft: #1b3326;
-    --danger: #f2a39d;
-    --danger-soft: #3a1f1e;
-    --warn-soft: #33291a;
-    --warn-text: #f1d595;
-    --focus: #a9c3fa;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
-    color-scheme: dark;
-  }
+/* Dark mode is the student's choice (theme toggle), not the OS default: light is the default. */
+:root[data-theme="dark"] {
+  --bg: #0d1320;
+  --side: #111a2b;
+  --surface: #161f31;
+  --surface-2: #1b2539;
+  --border: #2a3650;
+  --text: #e8edf6;
+  --text-muted: #a7b3c7;
+  --primary: #8fb1f5;
+  --primary-hover: #a9c3fa;
+  --on-primary: #0d1320;
+  --primary-soft: #1f2c47;
+  --primary-text: #a9c3fa;
+  --green: #8fd0a1;
+  --green-soft: #1b3326;
+  --danger: #f2a39d;
+  --danger-soft: #3a1f1e;
+  --warn-soft: #33291a;
+  --warn-text: #f1d595;
+  --focus: #a9c3fa;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }

@@ -3,8 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4f6f1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1512" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        if (localStorage.getItem("chunkwise-theme") === "dark") document.documentElement.dataset.theme = "dark";
+      } catch {}
+    </script>
     <meta name="description" content="Turn your lecture slides into practice quizzes." />
     <title>Chunkwise · Practice quizzes from your slides</title>
   </head>

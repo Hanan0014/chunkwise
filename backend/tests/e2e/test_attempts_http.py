@@ -67,3 +67,24 @@ def test_submit_then_see_results_and_history(
     assert client.post(url, json={"answers": answers}, headers=bob).status_code == 404
     assert client.post(url, json={"answers": [0] * 3}, headers=alice).status_code == 422
     assert client.get("/attempts").status_code == 401
+
+
+def test_the_review_shows_exactly_the_option_the_student_clicked(
+    client: TestClient, session: Session, make_pdf
+) -> None:
+    """Regression check for "I clicked D but the review shows C" (owner report, T19)."""
+    alice = _sign_up(client, session, "alice@example.com")
+    shown = _quiz(client, alice, make_pdf)  # what the browser renders, in this order
+    for pick in (3, None):  # D on every question; then a different letter per question
+        answers = [3] * len(shown["questions"]) if pick == 3 else [i % 4 for i in range(10)]
+
+        review = client.post(
+            f"/quizzes/{shown['id']}/attempts", json={"answers": answers}, headers=alice
+        ).json()
+
+        for question, result, clicked in zip(
+            shown["questions"], review["results"], answers, strict=True
+        ):
+            assert result["options"] == question["options"]  # same order as on screen
+            assert result["chosen"] == clicked
+            assert result["options"][result["chosen"]] == question["options"][clicked]

@@ -5,6 +5,7 @@ import DocumentSearch from "./DocumentSearch";
 import History from "./History";
 import Notice from "./Notice";
 import QuizPanel, { Level } from "./QuizPanel";
+import ThemeToggle from "./ThemeToggle";
 
 type Document = {
   id: number;
@@ -204,6 +205,7 @@ export default function Workspace({
               </p>
             ))}
           {email && <p className="side-email">{email}</p>}
+          <ThemeToggle className="btn btn-secondary btn-block" />
           <button className="btn btn-secondary btn-block" type="button" onClick={onLogOut}>
             Log out
           </button>

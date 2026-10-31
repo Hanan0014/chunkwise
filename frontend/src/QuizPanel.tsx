@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, MouseEvent, useState } from "react";
 
 import { request } from "./api";
 import AttemptResult, { Attempt } from "./AttemptResult";
@@ -71,6 +71,14 @@ export default function QuizPanel({
 
   function choose(question: number, option: number) {
     setAnswers((current) => current.map((a, i) => (i === question ? option : a)));
+  }
+
+  // A mouse or touch choice leaves focus on the hidden radio, so a later ↑ or ↓ (pressed to
+  // scroll) would silently change the answer. Keyboard choices (detail 0) keep native arrows.
+  function releaseFocus(event: MouseEvent<HTMLLabelElement>) {
+    if (event.detail === 0) return;
+    const input = event.currentTarget.querySelector("input");
+    requestAnimationFrame(() => input?.blur());
   }
 
   const answered = answers.filter((a) => a !== null).length;
@@ -149,7 +157,11 @@ export default function QuizPanel({
               <p className="question-text">{q.question}</p>
               <div className="options">
                 {q.options.map((option, i) => (
-                  <label key={i} className={`option${answers[index] === i ? " option-selected" : ""}`}>
+                  <label
+                    key={i}
+                    className={`option${answers[index] === i ? " option-selected" : ""}`}
+                    onClick={releaseFocus}
+                  >
                     <input
                       type="radio"
                       name={`quiz-${quiz.id}-q${index}`}
