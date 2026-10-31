@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { API_URL, loadToken, request, saveToken } from "./api";
 import Welcome from "./AuthPanel";
-import Library from "./Library";
+import Workspace from "./Workspace";
 
 type ServerState = "checking" | "waking" | "ok" | "down";
 
@@ -48,6 +48,34 @@ export default function App() {
     setEmail(null);
   }
 
+  const banner =
+    server === "waking" ? (
+      <div className="banner" role="status">
+        <p className="message message-info">
+          <span className="spinner" aria-hidden="true" />
+          Waking up the server. The first visit after a quiet spell can take up to a minute.
+        </p>
+      </div>
+    ) : server === "down" ? (
+      <div className="banner" role="alert">
+        <div className="message message-error spread">
+          <span>Can't reach the server. Check your connection, then try again.</span>
+          <button className="btn btn-secondary" type="button" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      </div>
+    ) : null;
+
+  if (token) {
+    return (
+      <>
+        {banner}
+        <Workspace token={token} email={email} onLogOut={logOut} />
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -58,38 +86,11 @@ export default function App() {
             </span>
             Chunkwise
           </div>
-          {token && (
-            <div className="row">
-              {email && <span className="topbar-email">{email}</span>}
-              <button className="btn btn-secondary" type="button" onClick={logOut}>
-                Log out
-              </button>
-            </div>
-          )}
         </div>
       </header>
-
-      {server === "waking" && (
-        <div className="banner" role="status">
-          <p className="message message-info">
-            <span className="spinner" aria-hidden="true" />
-            Waking up the server. The first visit after a quiet spell can take up to a minute.
-          </p>
-        </div>
-      )}
-      {server === "down" && (
-        <div className="banner" role="alert">
-          <div className="message message-error spread">
-            <span>Can't reach the server. Check your connection, then try again.</span>
-            <button className="btn btn-secondary" type="button" onClick={retry}>
-              Try again
-            </button>
-          </div>
-        </div>
-      )}
-
+      {banner}
       <main className="container">
-        {token ? <Library token={token} onUnauthorised={logOut} /> : <Welcome onToken={logIn} />}
+        <Welcome onToken={logIn} />
       </main>
       <footer className="footer">Chunkwise · practice quizzes from your own lecture slides</footer>
     </div>

@@ -48,3 +48,6 @@ Screenshots at 360 px and 1280 px on Neon dev, signed in as a test student.
 - Manual run on Neon dev: sign in, library with a module and PDFs, generate a Medium quiz on a phone width in dark mode (progress message shown), answer two questions, submit, results at tablet width in light mode, history visible, log out, welcome screen. Backend unchanged: 103 tests pass; frontend builds.
 - Keyboard: Tab order and a visible focus ring checked on the sign-in form; quiz options are native radio inputs (focus ring drawn on the option row). A full keyboard-only run through upload, quiz and results was not done: left for the owner's review.
 - Not exercised in this run: upload and search (their logic is unchanged; only their markup and styles changed).
+
+## Revision requested by the owner (2026-10-31)
+After viewing the first redesign the owner asked for a full restructure and a new palette: palette "Soft spring" (cornflower blue and muted green), and a ChatGPT-style sidebar of modules, with "+ New module" starting a module named after the first PDF uploaded (or a typed name). Decisions log: "UI revision after owner review".
