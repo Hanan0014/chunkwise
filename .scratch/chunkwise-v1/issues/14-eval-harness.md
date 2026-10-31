@@ -1,6 +1,6 @@
 # 14 · Eval harness
 
-Status: ready-for-human
+Status: complete
 Owner: You
 Estimate: about 8 hours
 
@@ -27,7 +27,7 @@ One command runs the pipeline on the golden PDFs and prints a report: retrieval 
 
 ## Verification (2026-10-30)
 - Golden set: `backend/evals/golden_manifest.json` (5 PDFs, 2 subjects, pages, size, SHA-256); `evals/run.py` refuses to run if a PDF differs from the manifest.
-- Retrieval pairs: the owner's reviewed 20 plus 8 new ones for the two IS2205 PDFs (28 in all). New pairs: _awaiting the owner's review_.
+- Retrieval pairs: the owner's reviewed 20 plus 8 new ones for the two IS2205 PDFs (28 in all). New pairs reviewed and accepted by the owner on 2026-10-31; production migrated to 0009 and T14 pushed.
 - Fake mode: `uv run python evals/run.py --fake` runs every PDF through the real pipeline with the fake LLM and embedder (about a minute on the laptop, most of it Neon round trips); `test_fake_run_reports_every_metric` runs it inside the suite (about 20 s). 87 tests pass.
 - First real run, recorded as the baseline (`backend/evals/baseline.json`): retrieval hit at 5 100%, at 1 68%; valid 97%; grounded 96%; level stored 100%; 9.8 questions per quiz; 0 failed; 34,139 tokens. The Hard quiz on `10-Evaluation` lost 2 of 11 questions to the grounding check and shipped with 9.
 - Cached re-run: 0 tokens spent, identical metrics, PASSED.
