@@ -1,7 +1,7 @@
 # 18 · Modules: group a module's PDFs and quiz across them
 
-Status: ready-for-human
-Owner: You + Agent (decide who writes what when it starts)
+Status: complete
+Owner: Agent (the owner asked the agent to complete it)
 Estimate: about 6 hours
 
 ## What to build
@@ -16,11 +16,19 @@ A student creates a module (for example "HCI") and uploads each lecture PDF into
 6. Record tokens and time per module quiz -> verify: every call stays under about 4k tokens
 
 ## Acceptance criteria
-- [ ] Only the owner can see or use a module
-- [ ] A quiz from one PDF still works as before
-- [ ] A module quiz covers every ready PDF in the module
-- [ ] Every module-quiz question names its PDF and page
-- [ ] No call exceeds about 4k tokens; tokens per module quiz recorded
+- [x] Only the owner can see or use a module
+- [x] A quiz from one PDF still works as before
+- [x] A module quiz covers every ready PDF in the module
+- [x] Every module-quiz question names its PDF and page
+- [x] No call exceeds about 4k tokens; tokens per module quiz recorded
 
 ## Blocked by
 - 13 · Grounding check
+
+## Verification (2026-10-31)
+- Design: decisions log ("Modules"). "Module" on screen, `Course` in code. Migration 0010 (courses, documents.course_id, quizzes.owner_id/course_id with one-source check, quiz_questions.source_name; existing quizzes backfilled) applied to Neon dev with upgrade, downgrade, upgrade; 0 quizzes left without an owner.
+- Tests (written first): owner-only modules and unique names per student; upload into a module and move a PDF in or out; another student's module refused everywhere; spread across 3 PDFs takes chunks from each; a 3-PDF module quiz cites all 3 with pages that exist in each PDF and labels unique within each call; a single-PDF quiz names its PDF; module quizzes count toward the daily limit, show "Module: <name>" in history and are purged after 7 days; HTTP: create, duplicate (409), blank name (422), upload into, move, module quiz (Hard), other student 404. 103 tests pass.
+- Real Groq, 3-PDF module (`10-Evaluation`, `07- PACT…`, `is2205-companion`), Medium: 10 questions citing all 3 (4/3/3), each mapped to its real page (spot-checked against the slides), 6 calls, 7,142+2,424 tokens, largest call 2,023, 10 of 11 grounded.
+- Browser on dev: created module "HCI", moved two ready PDFs into it with the picker, "Quiz on the whole module" gave 10 questions (5 from each PDF, each showing "From <pdf>"); results show "(pdf, page N)" and the attempt is labelled "Module: HCI". It waited about 40 s on Groq's per-minute token limit, right after the real run above.
+- Single-PDF quizzes are unchanged: the cached eval run spent 0 tokens and PASSED the T14 baseline (grounded 96%, valid 97%).
+- Limit: with more than 10 PDFs in a module, a quiz covers 10 of them, chosen evenly.
