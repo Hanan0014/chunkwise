@@ -1,4 +1,4 @@
-import { FormEvent, MouseEvent, useState } from "react";
+import { FormEvent, MouseEvent, ReactNode, useState } from "react";
 
 import { request } from "./api";
 import AttemptResult, { Attempt } from "./AttemptResult";
@@ -16,6 +16,7 @@ const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", medium: "Medium", har
 export default function QuizPanel({
   generateUrl,
   label = "Quiz me",
+  beside,
   level,
   token,
   onGenerated,
@@ -23,6 +24,7 @@ export default function QuizPanel({
 }: {
   generateUrl: string;
   label?: string;
+  beside?: ReactNode; // another action shown next to the start button
   level: Level;
   token: string;
   onGenerated: () => void;
@@ -86,10 +88,13 @@ export default function QuizPanel({
   if (!quiz) {
     return (
       <div className="stack">
-        <button className="btn btn-primary quiz-start" type="button" onClick={generate} disabled={generating}>
-          {generating && <span className="spinner" aria-hidden="true" />}
-          {generating ? "Writing and checking your questions…" : label}
-        </button>
+        <div className="row">
+          <button className="btn btn-primary quiz-start" type="button" onClick={generate} disabled={generating}>
+            {generating && <span className="spinner" aria-hidden="true" />}
+            {generating ? "Writing and checking your questions…" : label}
+          </button>
+          {beside}
+        </div>
         {generating && (
           <p className="muted small" role="status">
             This usually takes 10–40 seconds. Every question is checked against your slides.

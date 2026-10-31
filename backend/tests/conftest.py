@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool, StaticPool
 import app.accounts.models  # noqa: F401  (registers the accounts tables on Base)
 import app.ingest.models  # noqa: F401  (registers the document tables on Base)
 import app.quiz.models  # noqa: F401  (registers the quiz tables on Base)
+import app.summary.models  # noqa: F401  (registers the summaries table on Base)
 from app.config import get_settings
 from app.db import session as db_session
 from app.db.base import Base

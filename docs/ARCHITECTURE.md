@@ -14,6 +14,7 @@ The aim: a lot of behaviour behind a small interface, placed at a clean seam, te
 | ingest | start ingesting an uploaded PDF; read its status | PDF parsing, page-aware chunking, embedding, storing vectors, job state | T07, T08 |
 | retrieval | given a document, a query and k, return chunks with page numbers | query embedding, vector search, ordering, ownership check | T09 |
 | quiz | generate a quiz for a document at a level; grade an attempt; list history | prompts, level rubrics, structured-output validation, retries, grounding check, scoring | T10 to T13 |
+| summary | summarise a document into its main sections with pages; read the saved one | splitting into parts under the token limit, prompts, validation, page checks, retries, storage | T20 |
 | limits | may this user do this now; purge expired data | counters, daily windows, retention | T16 |
 | web | HTTP routes only | translating requests to module calls. No business logic | T03 onward |
 | db | a session and migrations | connection handling | T03 |
@@ -28,7 +29,7 @@ two adapters is a real one.** Add a seam only when something actually varies acr
 
 | Seam | Adapters | Why it is real |
 |---|---|---|
-| LLM client (used by quiz) | Groq (production), fake (tests) | The fake keeps tests offline and free of quota |
+| LLM client (used by quiz and summary) | Groq (production), fake (tests) | The fake keeps tests offline and free of quota |
 | Embedder (used by ingest and retrieval) | real model chosen in T05, fake (tests) | The fake makes tests fast and needs no model download |
 
 Everything else has one adapter, so it gets **no seam** in v1: Postgres is used directly, the PDF parser is

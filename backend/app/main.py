@@ -13,6 +13,7 @@ from app.web.auth import router as auth_router
 from app.web.documents import router as documents_router
 from app.web.quizzes import router as quizzes_router
 from app.web.routes import router
+from app.web.summaries import router as summaries_router
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -55,3 +56,4 @@ app.include_router(router)
 app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(quizzes_router)
+app.include_router(summaries_router)

@@ -162,6 +162,13 @@ p { margin: 0; }
 .module-kicker { color: var(--primary-text); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .quiz-start { width: 100%; }
 @media (min-width: 640px) { .quiz-start { width: auto; justify-self: start; } }
+
+/* PDF summary (T20) */
+.summary { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.summary-section { display: grid; gap: 6px; }
+.summary-section + .summary-section { padding-top: 14px; border-top: 1px solid var(--border); }
+.summary-title { font-size: 16px; font-weight: 700; }
+.summary-points { display: grid; gap: 4px; margin: 0; padding-left: 20px; max-width: 70ch; list-style: disc; }
 .module-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .module-name { font-size: 17px; font-weight: 700; }
 .doc-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -215,8 +222,6 @@ p { margin: 0; }
 .history-title { font-weight: 600; overflow-wrap: anywhere; }
 
 /* Search */
-.search-results { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.search-results li { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Placement switches at the two-column breakpoint */
@@ -279,5 +284,5 @@ p { margin: 0; }
 .doc-title { min-width: 0; flex: 1; }
 .doc-tools { display: flex; flex: none; gap: 4px; margin: -6px -6px 0 0; }
 .tool-btn { display: grid; width: 44px; height: 44px; place-items: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
-.tool-btn:hover, .tool-btn-on { background: var(--primary-soft); color: var(--primary-text); }
+.tool-btn:hover { background: var(--primary-soft); color: var(--primary-text); }
 .tool-btn-danger:hover, .tool-btn-danger[aria-expanded="true"] { background: var(--danger-soft); color: var(--danger); }

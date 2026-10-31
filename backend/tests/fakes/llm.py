@@ -10,7 +10,7 @@ class FakeLLM:
 
     With no script it answers every request correctly: for a generation prompt it writes valid
     questions about the pages it was given; for a grounding check it says every question is
-    supported.
+    supported; for a summary it writes sections citing the pages it was given.
     """
 
     model = "fake"
@@ -30,6 +30,8 @@ class FakeLLM:
 
 
 def valid_reply_for(prompt: str, call: int) -> str:
+    if prompt.startswith(("Summarise", "Merge")):
+        return summary_reply_for(prompt)
     if not prompt.startswith("Write "):  # a grounding check (lecture text may say "Write")
         return verdicts_json([True] * len(re.findall(r"^Question \d+", prompt, re.M)))
     count = int(re.search(r"Write (\d+) multiple-choice", prompt).group(1))
@@ -58,3 +60,25 @@ def verdicts_json(supported: list[bool]) -> str:
         for number, ok in enumerate(supported, start=1)
     ]
     return json.dumps({"verdicts": verdicts})
+
+
+def summary_reply_for(prompt: str) -> str:
+    """A valid summary: one section per few pages named in the prompt (slides or part summaries)."""
+    pages = sorted({int(p) for p in re.findall(r"\[Page (\d+)\]", prompt)})
+    if not pages:  # a merge prompt: the part summaries list their pages as JSON
+        parts = prompt.split("Part summaries:")[-1]
+        found = re.findall(r'"pages": \[([\d, ]+)\]', parts)
+        pages = sorted({int(p) for group in found for p in group.split(",")})
+    return summary_json([pages[i : i + 3] for i in range(0, len(pages), 3)][:6])
+
+
+def summary_json(page_groups: list[list[int]]) -> str:
+    sections = [
+        {
+            "title": f"Section on pages {group[0]} to {group[-1]}",
+            "points": [f"Key point from page {page}." for page in group],
+            "pages": group,
+        }
+        for group in page_groups
+    ]
+    return json.dumps({"sections": sections})

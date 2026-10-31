@@ -1,4 +1,4 @@
-"""Limits module: may this student generate a quiz now; purge expired data.
+"""Limits module: may this student generate a quiz or a summary now; purge expired data.
 
 Daily counters (read from the quizzes each day produced), the class-wide token budget and the
 7-day retention are hidden in here. The numbers and their math are in the decisions log (T16).
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.ingest.models import Document
 from app.quiz.models import Quiz
+from app.summary.models import Summary
 
 QUIZZES_PER_STUDENT_PER_DAY = 3
 DAILY_TOKEN_BUDGET = 160_000  # Groq's 200k a day, less 40k kept for eval runs
@@ -52,16 +53,11 @@ def quiz_allowance(session: Session, owner_id: int, now: datetime | None = None)
     used = session.scalar(
         select(func.count(Quiz.id)).where(Quiz.owner_id == owner_id, Quiz.created_at >= since)
     )
-    spent = session.scalar(
-        select(func.coalesce(func.sum(Quiz.prompt_tokens + Quiz.completion_tokens), 0)).where(
-            Quiz.created_at >= since
-        )
-    )
     return Allowance(
         used=used,
         per_day=QUIZZES_PER_STUDENT_PER_DAY,
         left=max(QUIZZES_PER_STUDENT_PER_DAY - used, 0),
-        class_has_budget=spent < DAILY_TOKEN_BUDGET,
+        class_has_budget=_tokens_spent(session, since) < DAILY_TOKEN_BUDGET,
     )
 
 
@@ -74,11 +70,17 @@ def check_quiz(session: Session, owner_id: int, now: datetime | None = None) -> 
         raise StudentLimitReached
 
 
+def check_class_budget(session: Session, now: datetime | None = None) -> None:
+    """Raise if the class has used today's token budget (a summary needs only this check)."""
+    if _tokens_spent(session, _start_of_day(now)) >= DAILY_TOKEN_BUDGET:
+        raise ClassLimitReached
+
+
 def purge_expired(session: Session, now: datetime | None = None) -> int:
     """Delete documents uploaded more than 7 days ago, with everything made from them, and quizzes
     made more than 7 days ago (a course quiz is not tied to one document).
 
-    The database cascades the deletes to pages, chunks, questions and attempts.
+    The database cascades the deletes to pages, chunks, summaries, questions and attempts.
     Returns how many documents were deleted.
     """
     cutoff = (now or datetime.now(UTC)) - RETENTION
@@ -86,6 +88,18 @@ def purge_expired(session: Session, now: datetime | None = None) -> int:
     session.execute(delete(Quiz).where(Quiz.created_at < cutoff))
     session.commit()
     return removed
+
+
+def _tokens_spent(session: Session, since: datetime) -> int:
+    """Tokens used by quizzes and summaries made since this time, by the whole class."""
+    return sum(
+        session.scalar(
+            select(func.coalesce(func.sum(model.prompt_tokens + model.completion_tokens), 0)).where(
+                model.created_at >= since
+            )
+        )
+        for model in (Quiz, Summary)
+    )
 
 
 def _start_of_day(now: datetime | None) -> datetime:

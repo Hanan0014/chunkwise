@@ -1,10 +1,10 @@
 import { ChangeEvent, KeyboardEvent, PointerEvent, useEffect, useState } from "react";
 
 import { request } from "./api";
-import DocumentSearch from "./DocumentSearch";
 import History from "./History";
 import Notice from "./Notice";
 import QuizPanel, { Level } from "./QuizPanel";
+import SummaryPanel from "./SummaryPanel";
 import ThemeToggle from "./ThemeToggle";
 
 type Document = {
@@ -367,7 +367,7 @@ function ModuleView({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [searching, setSearching] = useState<number | null>(null);
+  const [summarising, setSummarising] = useState<number | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   // The student's order: by saved position, then upload order. Kept locally while dragging.
@@ -493,18 +493,6 @@ function ModuleView({
             </div>
           </div>
           <div className="doc-tools">
-            {document.status === "ready" && (
-              <button
-                className={`tool-btn${searching === document.id ? " tool-btn-on" : ""}`}
-                type="button"
-                aria-label={searching === document.id ? `Close search in ${document.filename}` : `Search ${document.filename}`}
-                title={searching === document.id ? "Close search" : "Search this PDF"}
-                aria-expanded={searching === document.id}
-                onClick={() => setSearching(searching === document.id ? null : document.id)}
-              >
-                <SearchIcon />
-              </button>
-            )}
             <button
               className="tool-btn tool-btn-danger"
               type="button"
@@ -538,8 +526,23 @@ function ModuleView({
             </span>
           </div>
         )}
-        {searching === document.id && <DocumentSearch documentId={document.id} token={token} />}
-        {document.status === "ready" && <QuizPanel generateUrl={`/documents/${document.id}/quizzes`} {...quizProps} />}
+        {document.status === "ready" && (
+          <QuizPanel
+            generateUrl={`/documents/${document.id}/quizzes`}
+            beside={
+              <button
+                className="btn btn-secondary quiz-start"
+                type="button"
+                aria-expanded={summarising === document.id}
+                onClick={() => setSummarising(summarising === document.id ? null : document.id)}
+              >
+                {summarising === document.id ? "Hide summary" : "Summarise"}
+              </button>
+            }
+            {...quizProps}
+          />
+        )}
+        {summarising === document.id && <SummaryPanel documentId={document.id} filename={document.filename} token={quizProps.token} />}
       </li>
     );
   }
@@ -613,15 +616,6 @@ function ModuleView({
 }
 
 // Small line icons; the buttons that use them carry the text label.
-function SearchIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  );
-}
-
 function TrashIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
