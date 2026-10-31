@@ -7,7 +7,7 @@
 /* Design tokens: "Soft spring" palette (T19 revision). Cornflower blue for actions and focus,
    muted green for success and correct answers. Every text colour meets WCAG AA on its surfaces. */
 :root {
-  --bg: #f3f6fb;
+  --bg: #ffffff;
   --side: #e8eef9;
   --surface: #ffffff;
   --surface-2: #f6f8fc;
@@ -168,7 +168,7 @@ p { margin: 0; }
 .doc-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .doc { display: grid; gap: 12px; }
 .doc-head { display: flex; gap: 12px; align-items: flex-start; }
-.doc-icon { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 10px; background: var(--primary-soft); color: var(--primary-text); font-size: 20px; }
+.doc-icon { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 10px; background: var(--primary-soft); color: var(--primary-text); font-family: Manrope, sans-serif; font-size: 17px; font-weight: 800; }
 .doc-name { font-weight: 700; overflow-wrap: anywhere; }
 .doc-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

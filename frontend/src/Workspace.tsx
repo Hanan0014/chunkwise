@@ -395,17 +395,19 @@ function ModuleView({
     else setError(result.message);
   }
 
-  const usable = documents.filter((d) => d.status !== "failed");
-  const failed = documents.filter((d) => d.status === "failed");
+  // Upload order: the first PDF added is number 1, later ones follow below it.
+  const ordered = [...documents].sort((a, b) => a.id - b.id);
+  const usable = ordered.filter((d) => d.status !== "failed");
+  const failed = ordered.filter((d) => d.status === "failed");
   const ready = usable.filter((d) => d.status === "ready").length;
 
-  function card(document: Document) {
+  function card(document: Document, index: number) {
     const status = STATUS[document.status];
     return (
       <li className="card doc" key={document.id}>
         <div className="doc-head">
-          <span className="doc-icon" aria-hidden="true">
-            ▤
+          <span className="doc-icon" aria-label={`PDF ${index + 1}`}>
+            {index + 1}
           </span>
           <div>
             <p className="doc-name">{document.filename}</p>
