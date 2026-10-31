@@ -20,8 +20,8 @@ export default function ThemeToggle({ className = "btn btn-secondary" }: { class
   }
 
   return (
-    <button className={className} type="button" aria-pressed={theme === "dark"} onClick={toggle}>
-      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span> Dark mode
+    <button className={className} type="button" onClick={toggle}>
+      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span> {theme === "dark" ? "Light mode" : "Dark mode"}
     </button>
   );
 }
