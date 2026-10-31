@@ -23,26 +23,34 @@ export default function DocumentSearch({ documentId, token }: { documentId: numb
   }
 
   return (
-    <div className="search">
-      <form className="search-form" onSubmit={search}>
+    <div className="stack">
+      <form className="row" onSubmit={search}>
+        <label className="visually-hidden" htmlFor={`search-${documentId}`}>
+          Search this PDF
+        </label>
         <input
+          id={`search-${documentId}`}
+          className="input"
+          style={{ flex: 1, minWidth: 0 }}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Ask a question about this PDF"
           required
           maxLength={500}
         />
-        <button className="auth-button" type="submit" disabled={busy}>
-          {busy ? "…" : "Search"}
+        <button className="btn btn-secondary" type="submit" disabled={busy}>
+          {busy && <span className="spinner" aria-hidden="true" />}
+          Search
         </button>
       </form>
-      {error && <p className="error-message">{error}</p>}
+      {error && <p className="message message-error">{error}</p>}
       {results && (
         <ol className="search-results">
           {results.map((chunk, index) => (
-            <li key={index}>
-              <span className="library-meta">
-                Page {chunk.page_number} · score {chunk.score.toFixed(2)}
+            <li key={index} className="stack" style={{ gap: 6 }}>
+              <span className="row">
+                <span className="chip chip-ready">Page {chunk.page_number}</span>
+                <span className="muted small">match {Math.round(chunk.score * 100)}%</span>
               </span>
               <p>{chunk.text}</p>
             </li>

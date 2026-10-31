@@ -23,21 +23,29 @@ export default function History({ token, refreshKey }: { token: string; refreshK
     else setError(result.message);
   }
 
-  if (attempts === null) return null;
   return (
-    <section className="library" aria-labelledby="history-title">
-      <h2 id="history-title">Your results</h2>
-      {error && <p className="error-message">{error}</p>}
-      {attempts.length === 0 ? (
-        <p className="library-empty">No quizzes taken yet.</p>
+    <section className="card stack" aria-labelledby="history-title">
+      <h2 id="history-title" className="card-title">
+        Your results
+      </h2>
+      {error && <p className="message message-error">{error}</p>}
+      {attempts === null ? (
+        <p className="muted small">Loading…</p>
+      ) : attempts.length === 0 ? (
+        <p className="muted small">No quizzes taken yet. Your scores will appear here.</p>
       ) : (
-        <ul className="library-list">
+        <ul className="history">
           {attempts.map((a) => (
-            <li className="library-item" key={a.id}>
-              <button className="history-row" type="button" onClick={() => show(a.id)}>
-                <span className="library-name">{a.filename}</span>
-                <span className="library-meta">
-                  {a.score}/{a.total} · {a.level} · {new Date(a.created_at).toLocaleDateString()}
+            <li key={a.id} className="stack" style={{ gap: 8 }}>
+              <button className="history-row" type="button" aria-expanded={open?.id === a.id} onClick={() => show(a.id)}>
+                <span className="history-score">
+                  {a.score}/{a.total}
+                </span>
+                <span>
+                  <span className="history-title">{a.filename}</span>
+                  <span className="muted small" style={{ display: "block" }}>
+                    {a.level} · {new Date(a.created_at).toLocaleDateString()}
+                  </span>
                 </span>
               </button>
               {open?.id === a.id && <AttemptResult attempt={open} />}

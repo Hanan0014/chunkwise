@@ -1,86 +1,97 @@
 import { useEffect, useState } from "react";
 
-import { API_URL } from "./api";
-import AuthPanel from "./AuthPanel";
+import { API_URL, loadToken, request, saveToken } from "./api";
+import Welcome from "./AuthPanel";
+import Library from "./Library";
 
-type Health = { api: string; database: string };
+type ServerState = "checking" | "waking" | "ok" | "down";
 
-export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
+// Free hosting sleeps when idle: say so only while it is slow or unreachable.
+function useServerState(): [ServerState, () => void] {
+  const [state, setState] = useState<ServerState>("checking");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setState("checking");
+    const slow = setTimeout(() => setState((s) => (s === "checking" ? "waking" : s)), 2000);
     fetch(`${API_URL}/health`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`API returned ${response.status}`);
-        return response.json() as Promise<Health>;
-      })
-      .then(setHealth)
-      .catch(() => setError("Could not reach the API or its database."));
-  }, []);
+      .then((response) => setState(response.ok ? "ok" : "down"))
+      .catch(() => setState("down"))
+      .finally(() => clearTimeout(slow));
+    return () => clearTimeout(slow);
+  }, [attempt]);
 
-  return (
-    <main className="page-shell font-sans">
-      <section className="status-card" aria-labelledby="page-title">
-        <div className="eyebrow">
-          <span className="eyebrow-dot" /> WALKING SKELETON
-        </div>
-        <h1 id="page-title">
-          Your study space,
-          <br />
-          <span>coming together.</span>
-        </h1>
-        <p className="intro">
-          This first thin path checks that the page can reach the API and the
-          API can reach its database.
-        </p>
-        <div className="status-list" aria-live="polite">
-          <StatusRow label="API" value={health?.api} error={error} />
-          <StatusRow label="Database" value={health?.database} error={error} />
-        </div>
-        {error && (
-          <p className="error-message">
-            {error} Make sure the backend is running.
-          </p>
-        )}
-        <p className="intro">
-          First load can take a minute while the free server wakes up.
-        </p>
-        <AuthPanel />
-        <div className="card-footer">
-          <span>CHUNKWISE</span>
-          <span>ONE STEP AT A TIME</span>
-        </div>
-      </section>
-      <aside className="side-note">
-        <div className="note-mark">01</div>
-        <p>Every useful system starts with a connection that works.</p>
-        <span>API → DATABASE → YOU</span>
-      </aside>
-    </main>
-  );
+  return [state, () => setAttempt((n) => n + 1)];
 }
 
-function StatusRow({
-  label,
-  value,
-  error,
-}: {
-  label: string;
-  value?: string;
-  error: string | null;
-}) {
-  const state = value === "ok" ? "ready" : error ? "error" : "checking";
-  const text =
-    value === "ok" ? `${label} ok` : error ? "Unavailable" : "Checking…";
+export default function App() {
+  const [token, setToken] = useState<string | null>(loadToken);
+  const [email, setEmail] = useState<string | null>(null);
+  const [server, retry] = useServerState();
+
+  useEffect(() => {
+    if (!token) return;
+    request<{ email: string }>("/me", { token }).then((result) => {
+      if (result.ok) setEmail(result.data.email);
+      else if (result.status === 401) logOut(); // expired or invalid token
+    });
+  }, [token]);
+
+  function logIn(newToken: string) {
+    saveToken(newToken);
+    setToken(newToken);
+  }
+
+  function logOut() {
+    saveToken(null);
+    setToken(null);
+    setEmail(null);
+  }
 
   return (
-    <div className="status-row">
-      <div className="status-label">
-        <span className={`status-indicator ${state}`} />
-        {label}
-      </div>
-      <span className={`status-value ${state}`}>{text}</span>
+    <div className="app">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              ✦
+            </span>
+            Chunkwise
+          </div>
+          {token && (
+            <div className="row">
+              {email && <span className="topbar-email">{email}</span>}
+              <button className="btn btn-secondary" type="button" onClick={logOut}>
+                Log out
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {server === "waking" && (
+        <div className="banner" role="status">
+          <p className="message message-info">
+            <span className="spinner" aria-hidden="true" />
+            Waking up the server. The first visit after a quiet spell can take up to a minute.
+          </p>
+        </div>
+      )}
+      {server === "down" && (
+        <div className="banner" role="alert">
+          <div className="message message-error spread">
+            <span>Can't reach the server. Check your connection, then try again.</span>
+            <button className="btn btn-secondary" type="button" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="container">
+        {token ? <Library token={token} onUnauthorised={logOut} /> : <Welcome onToken={logIn} />}
+      </main>
+      <footer className="footer">Chunkwise · practice quizzes from your own lecture slides</footer>
     </div>
   );
 }

@@ -1,54 +1,48 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import { loadToken, request, saveToken } from "./api";
-import Library from "./Library";
+import { request } from "./api";
 import Notice from "./Notice";
 
 type Mode = "login" | "signup";
 
-export default function AuthPanel() {
-  const [token, setToken] = useState<string | null>(loadToken);
-  const [email, setEmail] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token) return;
-    request<{ email: string }>("/me", { token }).then((result) => {
-      if (result.ok) setEmail(result.data.email);
-      else if (result.status === 401) logOut(); // expired or invalid token
-    });
-  }, [token]);
-
-  function logIn(newToken: string) {
-    saveToken(newToken);
-    setToken(newToken);
-  }
-
-  function logOut() {
-    saveToken(null);
-    setToken(null);
-    setEmail(null);
-  }
-
-  if (token) {
-    return (
-      <div className="auth">
-        <p className="auth-signed-in">
-          {email ? (
-            <>
-              Signed in as <strong>{email}</strong>
-            </>
-          ) : (
-            "Checking your session…"
-          )}
+// Signed-out screen: what the app does, in three steps, next to the log-in / sign-up form.
+export default function Welcome({ onToken }: { onToken: (token: string) => void }) {
+  return (
+    <div className="welcome">
+      <section>
+        <h1 className="hero-title">
+          Turn your lecture slides into <span>practice quizzes</span>.
+        </h1>
+        <p className="hero-lead">
+          Upload a lecture PDF and Chunkwise writes multiple-choice questions from it, each with the
+          answer, an explanation and the slide it came from.
         </p>
-        <button className="auth-button secondary" type="button" onClick={logOut}>
-          Log out
-        </button>
-        <Library token={token} onUnauthorised={logOut} />
-      </div>
-    );
-  }
-  return <AuthForm onToken={logIn} />;
+        <ol className="steps">
+          <li>
+            <span className="step-number">1</span>
+            <span>
+              <strong>Upload</strong> a text-based lecture PDF, or group a module's lectures together.
+            </span>
+          </li>
+          <li>
+            <span className="step-number">2</span>
+            <span>
+              <strong>Pick a level</strong>: Easy to recall facts, Medium to apply ideas, Hard to
+              analyse.
+            </span>
+          </li>
+          <li>
+            <span className="step-number">3</span>
+            <span>
+              <strong>Quiz and review</strong>: see your score, why each answer is right, and where to
+              reread.
+            </span>
+          </li>
+        </ol>
+      </section>
+      <AuthForm onToken={onToken} />
+    </div>
+  );
 }
 
 function AuthForm({ onToken }: { onToken: (token: string) => void }) {
@@ -84,8 +78,11 @@ function AuthForm({ onToken }: { onToken: (token: string) => void }) {
   }
 
   return (
-    <form className="auth" onSubmit={submit}>
-      <div className="auth-tabs" role="tablist">
+    <form className="card stack" onSubmit={submit} aria-labelledby="auth-title">
+      <h2 id="auth-title" className="card-title">
+        {mode === "signup" ? "Create your account" : "Welcome back"}
+      </h2>
+      <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => switchTo("login")}>
           Log in
         </button>
@@ -94,18 +91,32 @@ function AuthForm({ onToken }: { onToken: (token: string) => void }) {
         </button>
       </div>
       {mode === "signup" && (
-        <label className="auth-field">
+        <label className="field">
           Invite code
-          <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} required autoComplete="off" />
+          <input
+            className="input"
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            required
+            autoComplete="off"
+          />
         </label>
       )}
-      <label className="auth-field">
+      <label className="field">
         Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        <input
+          className="input"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          autoComplete="email"
+        />
       </label>
-      <label className="auth-field">
+      <label className="field">
         Password
         <input
+          className="input"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -113,14 +124,16 @@ function AuthForm({ onToken }: { onToken: (token: string) => void }) {
           minLength={mode === "signup" ? 8 : undefined}
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
         />
+        {mode === "signup" && <span className="muted small">At least 8 characters.</span>}
       </label>
+      {mode === "signup" && <Notice />}
       {error && (
-        <p className="error-message" role="alert">
+        <p className="message message-error" role="alert">
           {error}
         </p>
       )}
-      {mode === "signup" && <Notice />}
-      <button className="auth-button" type="submit" disabled={busy}>
+      <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+        {busy && <span className="spinner" aria-hidden="true" />}
         {busy ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
       </button>
     </form>

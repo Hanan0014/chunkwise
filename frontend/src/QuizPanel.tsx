@@ -3,28 +3,27 @@ import { FormEvent, useState } from "react";
 import { request } from "./api";
 import AttemptResult, { Attempt } from "./AttemptResult";
 
+export type Level = "easy" | "medium" | "hard";
+
 // While taking the quiz the server sends no answers; they arrive with the results.
 type Question = { question: string; options: string[]; level: string; source_name: string | null };
-type Level = "easy" | "medium" | "hard";
 type Quiz = { id: number; level: Level; course_id: number | null; questions: Question[] };
 
 const LETTERS = ["A", "B", "C", "D"];
-const LEVELS: { value: Level; label: string }[] = [
-  { value: "easy", label: "Easy: recall" },
-  { value: "medium", label: "Medium: understand and apply" },
-  { value: "hard", label: "Hard: analyze and evaluate" },
-];
+const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 
 // One PDF's quiz or a whole module's: the caller says which endpoint generates it.
 export default function QuizPanel({
   generateUrl,
-  label = "Generate quiz",
+  label = "Quiz me",
+  level,
   token,
   onGenerated,
   onSubmitted,
 }: {
   generateUrl: string;
   label?: string;
+  level: Level;
   token: string;
   onGenerated: () => void;
   onSubmitted: () => void;
@@ -33,18 +32,14 @@ export default function QuizPanel({
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [level, setLevel] = useState<Level>("medium");
+  const [generating, setGenerating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   async function generate() {
-    setBusy(true);
+    setGenerating(true);
     setError(null);
-    const result = await request<Quiz>(generateUrl, {
-      method: "POST",
-      body: { level },
-      token,
-    });
-    setBusy(false);
+    const result = await request<Quiz>(generateUrl, { method: "POST", body: { level }, token });
+    setGenerating(false);
     if (!result.ok) return setError(result.message);
     onGenerated();
     setQuiz(result.data);
@@ -55,90 +50,137 @@ export default function QuizPanel({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!quiz) return;
-    setBusy(true);
+    setSubmitting(true);
     setError(null);
     const result = await request<Attempt>(`/quizzes/${quiz.id}/attempts`, {
       method: "POST",
       body: { answers },
       token,
     });
-    setBusy(false);
+    setSubmitting(false);
     if (!result.ok) return setError(result.message);
     setAttempt(result.data);
     onSubmitted();
+  }
+
+  function close() {
+    setQuiz(null);
+    setAttempt(null);
+    setError(null);
   }
 
   function choose(question: number, option: number) {
     setAnswers((current) => current.map((a, i) => (i === question ? option : a)));
   }
 
-  const blank = answers.filter((a) => a === null).length;
+  const answered = answers.filter((a) => a !== null).length;
+
+  if (!quiz) {
+    return (
+      <div className="stack">
+        <button className="btn btn-primary quiz-start" type="button" onClick={generate} disabled={generating}>
+          {generating && <span className="spinner" aria-hidden="true" />}
+          {generating ? "Writing and checking your questions…" : `${label} · ${LEVEL_NAMES[level]}`}
+        </button>
+        {generating && (
+          <p className="muted small" role="status">
+            This usually takes 10–40 seconds. Every question is checked against your slides.
+          </p>
+        )}
+        {error && (
+          <p className="message message-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="quiz">
-      <div className="quiz-controls">
-        <select
-          aria-label="Difficulty"
-          value={level}
-          onChange={(e) => setLevel(e.target.value as Level)}
-          disabled={busy}
-        >
-          {LEVELS.map((l) => (
-            <option key={l.value} value={l.value}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-        <button className="library-link" type="button" onClick={generate} disabled={busy}>
-          {busy && !quiz ? "Writing questions… (about 10–40 seconds)" : quiz ? "Generate another quiz" : label}
+    <div className="quiz-sheet">
+      <div className="spread">
+        <div className="row">
+          <span className="chip chip-ready">{LEVEL_NAMES[quiz.level]}</span>
+          <span className="muted small">{quiz.questions.length} questions</span>
+        </div>
+        <button className="btn btn-ghost" type="button" onClick={close}>
+          Close
         </button>
       </div>
-      {error && <p className="error-message">{error}</p>}
-      {quiz && <p className="library-meta">Level: {quiz.level}</p>}
-      {quiz && quiz.questions.length < 10 && (
-        <p className="library-hint">
-          This quiz has {quiz.questions.length} questions: the others were removed because the slides
-          did not support their answers.
+      {quiz.questions.length < 10 && (
+        <p className="message message-info">
+          This quiz has {quiz.questions.length} questions: the others were removed because the slides did
+          not support their answers.
         </p>
       )}
+
       {attempt ? (
-        <AttemptResult attempt={attempt} />
+        <>
+          <AttemptResult attempt={attempt} />
+          <button className="btn btn-primary" type="button" onClick={generate} disabled={generating}>
+            {generating && <span className="spinner" aria-hidden="true" />}
+            {generating ? "Writing a new quiz…" : `Try another quiz · ${LEVEL_NAMES[level]}`}
+          </button>
+          {error && (
+            <p className="message message-error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
       ) : (
-        quiz && (
-          <form onSubmit={submit}>
-            <ol className="quiz-questions">
-              {quiz.questions.map((q, index) => (
-                <li key={`${quiz.id}-${index}`}>
-                  <p className="quiz-question">{q.question}</p>
-                  {quiz.course_id !== null && q.source_name && (
-                    <p className="library-meta">From {q.source_name}</p>
-                  )}
-                  <div className="quiz-options">
-                    {q.options.map((option, i) => (
-                      <label key={i} className="quiz-choice">
-                        <input
-                          type="radio"
-                          name={`quiz-${quiz.id}-q${index}`}
-                          checked={answers[index] === i}
-                          onChange={() => choose(index, i)}
-                        />
-                        <strong>{LETTERS[i]}.</strong> {option}
-                      </label>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {blank > 0 && (
-              <p className="library-hint">
-                {blank} of {quiz.questions.length} unanswered: blanks count as wrong.
+        <form className="stack" onSubmit={submit}>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Questions answered"
+            aria-valuemin={0}
+            aria-valuemax={quiz.questions.length}
+            aria-valuenow={answered}
+          >
+            <div className="progress-fill" style={{ width: `${(answered / quiz.questions.length) * 100}%` }} />
+          </div>
+          {quiz.questions.map((q, index) => (
+            <fieldset className="question" key={`${quiz.id}-${index}`}>
+              <legend className="visually-hidden">Question {index + 1}</legend>
+              <p className="question-number">
+                Question {index + 1} of {quiz.questions.length}
+                {quiz.course_id !== null && q.source_name && ` · from ${q.source_name}`}
               </p>
-            )}
-            <button className="auth-button" type="submit" disabled={busy}>
-              {busy ? "Checking…" : "Submit answers"}
+              <p className="question-text">{q.question}</p>
+              <div className="options">
+                {q.options.map((option, i) => (
+                  <label key={i} className={`option${answers[index] === i ? " option-selected" : ""}`}>
+                    <input
+                      type="radio"
+                      name={`quiz-${quiz.id}-q${index}`}
+                      checked={answers[index] === i}
+                      onChange={() => choose(index, i)}
+                    />
+                    <span className="option-letter" aria-hidden="true">
+                      {LETTERS[i]}
+                    </span>
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {error && (
+            <p className="message message-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="submit-bar">
+            <span className="muted small">
+              {answered} of {quiz.questions.length} answered
+              {answered < quiz.questions.length && " · blanks count as wrong"}
+            </span>
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              {submitting && <span className="spinner" aria-hidden="true" />}
+              {submitting ? "Marking…" : "Submit answers"}
             </button>
-          </form>
-        )
+          </div>
+        </form>
       )}
     </div>
   );
