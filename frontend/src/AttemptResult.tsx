@@ -6,6 +6,7 @@ export type QuestionResult = {
   is_correct: boolean;
   explanation: string;
   source_page: number;
+  source_name: string | null;
 };
 
 export type AttemptSummary = {
@@ -48,7 +49,10 @@ export default function AttemptResult({ attempt }: { attempt: Attempt }) {
             </ul>
             {r.chosen === null && <p className="library-hint">You left this one blank.</p>}
             <p className="result-why">
-              {r.explanation} <span className="library-meta">(page {r.source_page})</span>
+              {r.explanation}{" "}
+              <span className="library-meta">
+                ({r.source_name ? `${r.source_name}, ` : ""}page {r.source_page})
+              </span>
             </p>
           </li>
         ))}

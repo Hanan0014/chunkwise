@@ -4,9 +4,9 @@ import { request } from "./api";
 import AttemptResult, { Attempt } from "./AttemptResult";
 
 // While taking the quiz the server sends no answers; they arrive with the results.
-type Question = { question: string; options: string[]; level: string };
+type Question = { question: string; options: string[]; level: string; source_name: string | null };
 type Level = "easy" | "medium" | "hard";
-type Quiz = { id: number; level: Level; questions: Question[] };
+type Quiz = { id: number; level: Level; course_id: number | null; questions: Question[] };
 
 const LETTERS = ["A", "B", "C", "D"];
 const LEVELS: { value: Level; label: string }[] = [
@@ -15,13 +15,16 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "hard", label: "Hard: analyze and evaluate" },
 ];
 
+// One PDF's quiz or a whole module's: the caller says which endpoint generates it.
 export default function QuizPanel({
-  documentId,
+  generateUrl,
+  label = "Generate quiz",
   token,
   onGenerated,
   onSubmitted,
 }: {
-  documentId: number;
+  generateUrl: string;
+  label?: string;
   token: string;
   onGenerated: () => void;
   onSubmitted: () => void;
@@ -36,7 +39,7 @@ export default function QuizPanel({
   async function generate() {
     setBusy(true);
     setError(null);
-    const result = await request<Quiz>(`/documents/${documentId}/quizzes`, {
+    const result = await request<Quiz>(generateUrl, {
       method: "POST",
       body: { level },
       token,
@@ -87,7 +90,7 @@ export default function QuizPanel({
           ))}
         </select>
         <button className="library-link" type="button" onClick={generate} disabled={busy}>
-          {busy && !quiz ? "Writing questions… (about 10–40 seconds)" : quiz ? "Generate another quiz" : "Generate quiz"}
+          {busy && !quiz ? "Writing questions… (about 10–40 seconds)" : quiz ? "Generate another quiz" : label}
         </button>
       </div>
       {error && <p className="error-message">{error}</p>}
@@ -107,6 +110,9 @@ export default function QuizPanel({
               {quiz.questions.map((q, index) => (
                 <li key={`${quiz.id}-${index}`}>
                   <p className="quiz-question">{q.question}</p>
+                  {quiz.course_id !== null && q.source_name && (
+                    <p className="library-meta">From {q.source_name}</p>
+                  )}
                   <div className="quiz-options">
                     {q.options.map((option, i) => (
                       <label key={i} className="quiz-choice">
