@@ -24,11 +24,13 @@ class QuestionResponse(BaseModel):
     question: str
     options: list[str]
     level: str
+    source_name: str | None  # which PDF, for a module quiz
 
 
 class QuizResponse(BaseModel):
     id: int
-    document_id: int
+    document_id: int | None
+    course_id: int | None
     level: str
     questions: list[QuestionResponse]
 
@@ -72,6 +74,29 @@ def generate_quiz(
     return _response(generated)
 
 
+@router.post("/modules/{course_id}/quizzes", status_code=status.HTTP_201_CREATED)
+def generate_module_quiz(
+    course_id: int,
+    account: CurrentAccount,
+    session: DbSession,
+    llm: Annotated[LLMClient, Depends(get_llm)],
+    level: Annotated[quiz.Level, Body(embed=True)] = "medium",
+) -> QuizResponse:
+    try:
+        limits.check_quiz(session, account.id)
+    except limits.LimitReached as exc:  # its message is written for the student
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    try:
+        generated = quiz.generate_course_quiz(session, account.id, course_id, llm, level)
+    except quiz.CourseNotFound as exc:
+        raise HTTPException(status_code=404, detail="Module not found.") from exc
+    except quiz.DocumentNotReady as exc:
+        raise HTTPException(status_code=409, detail="This module has no ready PDFs yet.") from exc
+    except quiz.QuizGenerationFailed as exc:  # its message is written for the student
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return _response(generated)
+
+
 @router.get("/quizzes/{quiz_id}")
 def get_quiz(quiz_id: int, account: CurrentAccount, session: DbSession) -> QuizResponse:
     try:
@@ -84,9 +109,15 @@ def _response(view: quiz.QuizView) -> QuizResponse:
     return QuizResponse(
         id=view.id,
         document_id=view.document_id,
+        course_id=view.course_id,
         level=view.level,
         questions=[
-            QuestionResponse(question=q.question, options=list(q.options), level=q.level)
+            QuestionResponse(
+                question=q.question,
+                options=list(q.options),
+                level=q.level,
+                source_name=q.source_name,
+            )
             for q in view.questions
         ],
     )
@@ -104,6 +135,7 @@ class QuestionResultResponse(BaseModel):
     is_correct: bool
     explanation: str
     source_page: int
+    source_name: str | None
 
 
 class AttemptSummaryResponse(BaseModel):

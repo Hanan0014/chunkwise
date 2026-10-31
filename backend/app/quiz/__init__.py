@@ -1,4 +1,5 @@
-"""Quiz module: generate a quiz for a document, read it back, grade attempts, list history.
+"""Quiz module: generate a quiz for a document or a course, read it back, grade attempts, list
+history.
 
 Section choice, prompts, structured-output validation, retries, shuffling and storage are hidden
 in here. The LLM client is passed in (Groq in production, a fake in tests).
@@ -8,17 +9,17 @@ import json
 import random
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
 from app import retrieval
 from app.adapters.llm import BadOutput, LLMClient, LLMReply, LLMUnavailable, RateLimited
-from app.ingest.models import Document
+from app.ingest.models import Course, Document
 from app.quiz.models import Quiz, QuizAttempt, QuizQuestion
 
 Level = Literal["easy", "medium", "hard"]
@@ -111,6 +112,10 @@ class DocumentNotReady(QuizError):
     pass
 
 
+class CourseNotFound(QuizError):
+    pass
+
+
 class QuizNotFound(QuizError):
     pass
 
@@ -135,12 +140,14 @@ class Question:
     explanation: str
     source_page: int
     level: str
+    source_name: str | None = None  # the PDF; questions stored before T18 have none
 
 
 @dataclass(frozen=True)
 class QuizView:
     id: int
-    document_id: int
+    document_id: int | None  # exactly one of document_id and course_id is set
+    course_id: int | None
     level: str
     model: str
     llm_calls: int
@@ -170,72 +177,31 @@ def generate_quiz(
         chunks = retrieval.spread(session, owner_id, document_id, QUESTIONS_PER_QUIZ)
     except retrieval.DocumentNotFound as exc:
         raise DocumentNotFound from exc
-    if not chunks:  # still processing, or failed
-        raise DocumentNotReady
-    session.commit()  # end the read so no database connection is held during the slow LLM calls
+    return _make(session, owner_id, chunks, llm, level, sleep, document_id=document_id)
 
-    usage = _Usage()
-    groups = [chunks[0::2], chunks[1::2] or chunks]
-    drafts = []
-    for group in groups:
-        drafts.append(_questions_for(group, QUESTIONS_PER_CALL, level, llm, sleep, usage))
-        if len(drafts[-1]) < QUESTIONS_PER_CALL:
-            raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
 
-    # Grounding, per group: drop what the cited page does not support, then one replacement round.
-    questions: list[Question] = []
-    for group, draft in zip(groups, drafts, strict=True):
-        kept = _supported(group, draft, llm, sleep, usage)
-        missing = QUESTIONS_PER_CALL - len(kept)
-        if missing:
-            extra = _questions_for(
-                group, missing, level, llm, sleep, usage, attempts=1, avoid=draft
-            )
-            kept += _supported(group, extra, llm, sleep, usage)
-        questions += kept
-    if len(questions) < MIN_QUESTIONS:
-        raise QuizGenerationFailed(
-            "The slides did not support enough questions. Please try another level or PDF."
-        )
+def generate_course_quiz(
+    session: Session,
+    owner_id: int,
+    course_id: int,
+    llm: LLMClient,
+    level: Level = "medium",
+    sleep: Callable[[float], None] = time.sleep,
+) -> QuizView:
+    """Like generate_quiz, from chunks taken in turn across the course's ready documents.
 
-    record = Quiz(
-        document_id=document_id,
-        level=level,
-        model=llm.model,
-        llm_calls=usage.calls,
-        prompt_tokens=usage.prompt_tokens,
-        completion_tokens=usage.completion_tokens,
-        questions_proposed=usage.proposed,
-        questions_valid=usage.valid,
-        questions_checked=usage.checked,
-        questions_supported=usage.supported,
-    )
-    session.add(record)
-    session.flush()  # assigns record.id for the questions
-    session.add_all(
-        QuizQuestion(
-            quiz_id=record.id,
-            position=position,
-            question=q.question,
-            options=list(q.options),
-            correct_option=q.correct_option,
-            explanation=q.explanation,
-            source_page=q.source_page,
-            level=q.level,
-        )
-        for position, q in enumerate(questions, start=1)
-    )
-    session.commit()
-    return get_quiz(session, owner_id, record.id)
+    Each question names the document it came from. Another user's course is not found.
+    """
+    try:
+        chunks = retrieval.spread_course(session, owner_id, course_id, QUESTIONS_PER_QUIZ)
+    except retrieval.CourseNotFound as exc:
+        raise CourseNotFound from exc
+    return _make(session, owner_id, chunks, llm, level, sleep, course_id=course_id)
 
 
 def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
     """Another user's quiz is reported as not found."""
-    record = session.scalar(
-        select(Quiz)
-        .join(Document, Quiz.document_id == Document.id)
-        .where(Quiz.id == quiz_id, Document.owner_id == owner_id)
-    )
+    record = session.scalar(select(Quiz).where(Quiz.id == quiz_id, Quiz.owner_id == owner_id))
     if record is None:
         raise QuizNotFound
     rows = session.scalars(
@@ -244,6 +210,7 @@ def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
     return QuizView(
         id=record.id,
         document_id=record.document_id,
+        course_id=record.course_id,
         level=record.level,
         model=record.model,
         llm_calls=record.llm_calls,
@@ -262,6 +229,7 @@ def get_quiz(session: Session, owner_id: int, quiz_id: int) -> QuizView:
                 r.explanation,
                 r.source_page,
                 r.level,
+                r.source_name,
             )
             for r in rows
         ),
@@ -277,13 +245,14 @@ class QuestionResult:
     is_correct: bool
     explanation: str
     source_page: int
+    source_name: str | None
 
 
 @dataclass(frozen=True)
 class AttemptSummary:
     id: int
     quiz_id: int
-    filename: str
+    filename: str  # the PDF, or "Module: <name>" for a course quiz
     level: str
     score: int
     total: int
@@ -337,18 +306,117 @@ def get_attempt(session: Session, owner_id: int, attempt_id: int) -> AttemptView
             chosen == q.correct_option,
             q.explanation,
             q.source_page,
+            q.source_name,
         )
         for q, chosen in zip(taken.questions, row.QuizAttempt.answers, strict=True)
     )
     return AttemptView(**_summary(row).__dict__, results=results)
 
 
+def _make(
+    session: Session,
+    owner_id: int,
+    chunks: list[retrieval.RetrievedChunk],
+    llm: LLMClient,
+    level: Level,
+    sleep: Callable[[float], None],
+    document_id: int | None = None,
+    course_id: int | None = None,
+) -> QuizView:
+    """Generate, check, store and return a quiz from these chunks (two calls of five)."""
+    if not chunks:  # still processing, failed, or a course with no ready document
+        raise DocumentNotReady
+    session.commit()  # end the read so no database connection is held during the slow LLM calls
+
+    usage = _Usage()
+    groups = [_labelled(g) for g in (chunks[0::2], chunks[1::2] or chunks)]
+    drafts = []
+    for group, _ in groups:
+        drafts.append(_questions_for(group, QUESTIONS_PER_CALL, level, llm, sleep, usage))
+        if len(drafts[-1]) < QUESTIONS_PER_CALL:
+            raise QuizGenerationFailed("The AI kept writing unusable questions. Please try again.")
+
+    # Grounding, per group: drop what the cited page does not support, then one replacement round.
+    questions: list[Question] = []
+    for (group, sources), draft in zip(groups, drafts, strict=True):
+        kept = _supported(group, draft, llm, sleep, usage)
+        missing = QUESTIONS_PER_CALL - len(kept)
+        if missing:
+            extra = _questions_for(
+                group, missing, level, llm, sleep, usage, attempts=1, avoid=draft
+            )
+            kept += _supported(group, extra, llm, sleep, usage)
+        questions += [_sourced(q, sources) for q in kept]
+    if len(questions) < MIN_QUESTIONS:
+        raise QuizGenerationFailed(
+            "The slides did not support enough questions. Please try another level or PDF."
+        )
+
+    record = Quiz(
+        owner_id=owner_id,
+        document_id=document_id,
+        course_id=course_id,
+        level=level,
+        model=llm.model,
+        llm_calls=usage.calls,
+        prompt_tokens=usage.prompt_tokens,
+        completion_tokens=usage.completion_tokens,
+        questions_proposed=usage.proposed,
+        questions_valid=usage.valid,
+        questions_checked=usage.checked,
+        questions_supported=usage.supported,
+    )
+    session.add(record)
+    session.flush()  # assigns record.id for the questions
+    session.add_all(
+        QuizQuestion(
+            quiz_id=record.id,
+            position=position,
+            question=q.question,
+            options=list(q.options),
+            correct_option=q.correct_option,
+            explanation=q.explanation,
+            source_page=q.source_page,
+            source_name=q.source_name,
+            level=q.level,
+        )
+        for position, q in enumerate(questions, start=1)
+    )
+    session.commit()
+    return get_quiz(session, owner_id, record.id)
+
+
+def _labelled(
+    chunks: list[retrieval.RetrievedChunk],
+) -> tuple[list[retrieval.RetrievedChunk], dict[int, tuple[str | None, int]]]:
+    """The chunks as the model will see them, and each page label's real document and page.
+
+    Chunks from one document keep their real page numbers. Chunks from several documents are
+    labelled page 1, 2, ... so that page 3 of one PDF cannot be taken for page 3 of another.
+    """
+    if len({chunk.source for chunk in chunks}) <= 1:
+        return chunks, {c.page_number: (c.source, c.page_number) for c in chunks}
+    labels: dict[tuple[str | None, int], int] = {}
+    for chunk in chunks:
+        labels.setdefault((chunk.source, chunk.page_number), len(labels) + 1)
+    relabelled = [replace(c, page_number=labels[(c.source, c.page_number)]) for c in chunks]
+    return relabelled, {label: where for where, label in labels.items()}
+
+
+def _sourced(question: Question, sources: dict[int, tuple[str | None, int]]) -> Question:
+    """The question with its page label turned back into its real document and page."""
+    name, page = sources[question.source_page]
+    return replace(question, source_page=page, source_name=name)
+
+
 def _attempts(owner_id: int):
+    title = func.coalesce(Document.filename, literal("Module: ") + Course.name)
     return (
-        select(QuizAttempt, Quiz.level, Document.filename)
+        select(QuizAttempt, Quiz.level, title.label("filename"))
         .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
-        .join(Document, Quiz.document_id == Document.id)
-        .where(Document.owner_id == owner_id)
+        .outerjoin(Document, Quiz.document_id == Document.id)
+        .outerjoin(Course, Quiz.course_id == Course.id)
+        .where(Quiz.owner_id == owner_id)
     )
 
 

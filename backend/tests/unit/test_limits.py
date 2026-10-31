@@ -29,7 +29,9 @@ def _document(session: Session, owner: int, uploaded: datetime = NOW) -> int:
 
 
 def _quiz(session: Session, document: int, made: datetime = NOW, tokens: int = 9000) -> int:
+    owner = session.get(Document, document).owner_id
     quiz = Quiz(
+        owner_id=owner,
         document_id=document,
         level="medium",
         model="fake",

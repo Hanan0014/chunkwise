@@ -50,9 +50,7 @@ def quiz_allowance(session: Session, owner_id: int, now: datetime | None = None)
     """How many quizzes this student has made today (UTC) and whether the class budget is left."""
     since = _start_of_day(now)
     used = session.scalar(
-        select(func.count(Quiz.id))
-        .join(Document, Quiz.document_id == Document.id)
-        .where(Document.owner_id == owner_id, Quiz.created_at >= since)
+        select(func.count(Quiz.id)).where(Quiz.owner_id == owner_id, Quiz.created_at >= since)
     )
     spent = session.scalar(
         select(func.coalesce(func.sum(Quiz.prompt_tokens + Quiz.completion_tokens), 0)).where(
@@ -77,13 +75,15 @@ def check_quiz(session: Session, owner_id: int, now: datetime | None = None) -> 
 
 
 def purge_expired(session: Session, now: datetime | None = None) -> int:
-    """Delete documents uploaded more than 7 days ago, with everything made from them.
+    """Delete documents uploaded more than 7 days ago, with everything made from them, and quizzes
+    made more than 7 days ago (a course quiz is not tied to one document).
 
-    The database cascades the delete to pages, chunks, quizzes, questions and attempts.
+    The database cascades the deletes to pages, chunks, questions and attempts.
     Returns how many documents were deleted.
     """
     cutoff = (now or datetime.now(UTC)) - RETENTION
     removed = session.execute(delete(Document).where(Document.created_at < cutoff)).rowcount
+    session.execute(delete(Quiz).where(Quiz.created_at < cutoff))
     session.commit()
     return removed
 

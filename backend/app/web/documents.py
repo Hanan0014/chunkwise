@@ -2,8 +2,17 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
+from pydantic import BaseModel, StringConstraints
 
 from app import ingest, retrieval
 from app.adapters.embedder import Embedder, FastembedEmbedder
@@ -13,6 +22,7 @@ from app.web.auth import CurrentAccount, DbSession
 router = APIRouter()
 
 _UPLOAD_ERRORS = {
+    ingest.CourseNotFound: (404, "Module not found."),
     ingest.NotAPdf: (
         400,
         "This file is not a readable PDF. Password-protected PDFs are not supported.",
@@ -40,6 +50,7 @@ class DocumentResponse(BaseModel):
     page_count: int
     status: str
     error: str | None
+    course_id: int | None
     created_at: datetime
 
 
@@ -62,10 +73,13 @@ def upload_document(
     session: DbSession,
     jobs: BackgroundTasks,
     embedder: Annotated[Embedder, Depends(get_embedder)],
+    course_id: Annotated[int | None, Form()] = None,
 ) -> DocumentResponse:
     data = file.file.read(ingest.MAX_BYTES + 1)  # one byte over is enough to know it is too large
     try:
-        document = ingest.add_document(session, account.id, file.filename or "document.pdf", data)
+        document = ingest.add_document(
+            session, account.id, file.filename or "document.pdf", data, course_id
+        )
     except tuple(_UPLOAD_ERRORS) as exc:
         code, message = _UPLOAD_ERRORS[type(exc)]
         raise HTTPException(status_code=code, detail=message) from exc
@@ -99,3 +113,49 @@ def search_document(
     except retrieval.DocumentNotFound as exc:
         raise HTTPException(status_code=404, detail="Document not found.") from exc
     return [ChunkResponse(**r.__dict__) for r in results]
+
+
+# "Modules" to students; courses in the code (docs/ARCHITECTURE.md reserves "module").
+class ModuleRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class ModuleResponse(BaseModel):
+    id: int
+    name: str
+    document_count: int
+
+
+class MoveRequest(BaseModel):
+    course_id: int | None  # null takes the document out of its module
+
+
+@router.post("/modules", status_code=status.HTTP_201_CREATED)
+def create_module(
+    body: ModuleRequest, account: CurrentAccount, session: DbSession
+) -> ModuleResponse:
+    try:
+        course = ingest.create_course(session, account.id, body.name)
+    except ingest.CourseNameTaken as exc:
+        raise HTTPException(
+            status_code=409, detail="You already have a module with that name."
+        ) from exc
+    return ModuleResponse(**course.__dict__)
+
+
+@router.get("/modules")
+def list_modules(account: CurrentAccount, session: DbSession) -> list[ModuleResponse]:
+    return [ModuleResponse(**c.__dict__) for c in ingest.list_courses(session, account.id)]
+
+
+@router.put("/documents/{document_id}/module")
+def move_document(
+    document_id: int, body: MoveRequest, account: CurrentAccount, session: DbSession
+) -> DocumentResponse:
+    try:
+        document = ingest.assign_course(session, account.id, document_id, body.course_id)
+    except ingest.DocumentNotFound as exc:
+        raise HTTPException(status_code=404, detail="Document not found.") from exc
+    except ingest.CourseNotFound as exc:
+        raise HTTPException(status_code=404, detail="Module not found.") from exc
+    return DocumentResponse(**document.__dict__)

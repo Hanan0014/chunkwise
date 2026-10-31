@@ -1,4 +1,5 @@
-"""Ingest module: add an uploaded PDF, process it into embedded chunks, list and read documents.
+"""Ingest module: add an uploaded PDF, process it into embedded chunks, list and read documents,
+and group documents into courses (shown to students as "Modules").
 
 PDF parsing, the size, page and scanned-PDF rules, page-aware chunking, embedding, job status
 and per-owner storage are hidden in here.
@@ -12,11 +13,12 @@ from io import BytesIO
 
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.adapters.embedder import Embedder
-from app.ingest.models import Chunk, Document, DocumentPage
+from app.ingest.models import Chunk, Course, Document, DocumentPage
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 150
@@ -54,6 +56,14 @@ class DocumentNotFound(IngestError):
     pass
 
 
+class CourseNotFound(IngestError):
+    pass
+
+
+class CourseNameTaken(IngestError):
+    pass
+
+
 @dataclass(frozen=True)
 class DocumentSummary:
     id: int
@@ -61,6 +71,7 @@ class DocumentSummary:
     page_count: int
     status: str
     error: str | None
+    course_id: int | None
     created_at: datetime
 
 
@@ -70,7 +81,53 @@ class PageChunk:
     text: str
 
 
-def add_document(session: Session, owner_id: int, filename: str, data: bytes) -> DocumentSummary:
+@dataclass(frozen=True)
+class CourseSummary:
+    id: int
+    name: str
+    document_count: int
+
+
+def create_course(session: Session, owner_id: int, name: str) -> CourseSummary:
+    """A new, empty course for this student. Names are unique per student."""
+    course = Course(owner_id=owner_id, name=name.strip()[:100])
+    session.add(course)
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise CourseNameTaken from exc
+    return CourseSummary(course.id, course.name, 0)
+
+
+def list_courses(session: Session, owner_id: int) -> list[CourseSummary]:
+    rows = session.execute(
+        select(Course.id, Course.name, func.count(Document.id))
+        .outerjoin(Document, Document.course_id == Course.id)
+        .where(Course.owner_id == owner_id)
+        .group_by(Course.id, Course.name)
+        .order_by(Course.name)
+    )
+    return [CourseSummary(*row) for row in rows]
+
+
+def assign_course(
+    session: Session, owner_id: int, document_id: int, course_id: int | None
+) -> DocumentSummary:
+    """Put a document into one of the student's courses, or take it out with None."""
+    document = session.get(Document, document_id)
+    if document is None or document.owner_id != owner_id:
+        raise DocumentNotFound
+    _check_course(session, owner_id, course_id)
+    document.course_id = course_id
+    session.commit()
+    return _summary(document)
+
+
+def add_document(
+    session: Session, owner_id: int, filename: str, data: bytes, course_id: int | None = None
+) -> DocumentSummary:
+    _check_course(session, owner_id, course_id)
     if len(data) > MAX_BYTES:
         raise FileTooLarge
     pages = _extract_pages(data)
@@ -79,7 +136,11 @@ def add_document(session: Session, owner_id: int, filename: str, data: bytes) ->
         raise ScannedPdf
 
     document = Document(
-        owner_id=owner_id, filename=filename[:255], page_count=len(pages), status=QUEUED
+        owner_id=owner_id,
+        course_id=course_id,
+        filename=filename[:255],
+        page_count=len(pages),
+        status=QUEUED,
     )
     session.add(document)
     session.flush()  # assigns document.id for the pages
@@ -196,6 +257,14 @@ def _extract_pages(data: bytes) -> list[str]:
         raise NotAPdf from exc
 
 
+def _check_course(session: Session, owner_id: int, course_id: int | None) -> None:
+    if (
+        course_id is not None
+        and session.scalar(select(Course.owner_id).where(Course.id == course_id)) != owner_id
+    ):
+        raise CourseNotFound
+
+
 def _summary(document: Document) -> DocumentSummary:
     return DocumentSummary(
         id=document.id,
@@ -203,5 +272,6 @@ def _summary(document: Document) -> DocumentSummary:
         page_count=document.page_count,
         status=document.status,
         error=document.error,
+        course_id=document.course_id,
         created_at=document.created_at,
     )

@@ -34,7 +34,8 @@ def test_the_quiz_sent_to_the_browser_has_no_answers(
 
     for body in (generated, fetched):
         for question in body["questions"]:
-            assert set(question) == {"question", "options", "level"}
+            # the PDF's name is not an answer: a module quiz shows which lecture a question is from
+            assert set(question) == {"question", "options", "level", "source_name"}
 
 
 def test_submit_then_see_results_and_history(

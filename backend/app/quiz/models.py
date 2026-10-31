@@ -1,17 +1,26 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
 
 class Quiz(Base):
+    """A quiz from one document, or from a course's documents (T18): exactly one is set."""
+
     __tablename__ = "quizzes"
+    __table_args__ = (
+        CheckConstraint("(document_id IS NULL) <> (course_id IS NULL)", name="quizzes_one_source"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    document_id: Mapped[int] = mapped_column(
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[int | None] = mapped_column(
         ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), index=True
     )
     level: Mapped[str] = mapped_column(String(20))
     model: Mapped[str] = mapped_column(String(100))
@@ -39,6 +48,7 @@ class QuizQuestion(Base):
     correct_option: Mapped[int]  # index into options
     explanation: Mapped[str] = mapped_column(Text)
     source_page: Mapped[int]
+    source_name: Mapped[str | None] = mapped_column(String(255))  # the PDF; empty before T18
     level: Mapped[str] = mapped_column(String(20))  # easy, medium or hard
 
 
