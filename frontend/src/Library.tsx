@@ -3,6 +3,7 @@ import { ChangeEvent, useEffect, useState } from "react";
 import { request } from "./api";
 import DocumentSearch from "./DocumentSearch";
 import History from "./History";
+import Notice from "./Notice";
 import QuizPanel from "./QuizPanel";
 
 type Document = {
@@ -14,6 +15,8 @@ type Document = {
   created_at: string;
 };
 
+type Allowance = { used: number; per_day: number; left: number; class_has_budget: boolean };
+
 const POLL_MS = 3000;
 
 export default function Library({ token, onUnauthorised }: { token: string; onUnauthorised: () => void }) {
@@ -22,6 +25,14 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(0); // refreshes the history after each quiz
+  const [generated, setGenerated] = useState(0); // refreshes the allowance after each quiz
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+
+  useEffect(() => {
+    request<Allowance>("/quiz-allowance", { token }).then((result) => {
+      if (result.ok) setAllowance(result.data);
+    });
+  }, [token, generated]);
 
   function load() {
     request<Document[]>("/documents", { token }).then((result) => {
@@ -61,6 +72,18 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
     <section className="library" aria-labelledby="library-title">
       <h2 id="library-title">Your library</h2>
       <p className="library-hint">Text-based PDFs only, up to 150 pages and 10 MB.</p>
+      <Notice />
+      {allowance &&
+        (allowance.class_has_budget ? (
+          <p className="library-meta">
+            Quizzes left today: {allowance.left} of {allowance.per_day}
+          </p>
+        ) : (
+          <p className="error-message">
+            The class has used today's free AI allowance. Please come back tomorrow (it resets at 5:30
+            am Sri Lanka time).
+          </p>
+        ))}
       <label className="auth-button library-upload">
         {busy ? "Uploading…" : "Upload a PDF"}
         <input type="file" accept="application/pdf,.pdf" onChange={upload} disabled={busy} />
@@ -103,6 +126,7 @@ export default function Library({ token, onUnauthorised }: { token: string; onUn
                 <QuizPanel
                   documentId={document.id}
                   token={token}
+                  onGenerated={() => setGenerated((n) => n + 1)}
                   onSubmitted={() => setSubmitted((n) => n + 1)}
                 />
               )}

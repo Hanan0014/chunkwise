@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 import { loadToken, request, saveToken } from "./api";
 import Library from "./Library";
+import Notice from "./Notice";
 
 type Mode = "login" | "signup";
 
@@ -118,6 +119,7 @@ function AuthForm({ onToken }: { onToken: (token: string) => void }) {
           {error}
         </p>
       )}
+      {mode === "signup" && <Notice />}
       <button className="auth-button" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
       </button>

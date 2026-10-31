@@ -18,10 +18,12 @@ const LEVELS: { value: Level; label: string }[] = [
 export default function QuizPanel({
   documentId,
   token,
+  onGenerated,
   onSubmitted,
 }: {
   documentId: number;
   token: string;
+  onGenerated: () => void;
   onSubmitted: () => void;
 }) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -41,6 +43,7 @@ export default function QuizPanel({
     });
     setBusy(false);
     if (!result.ok) return setError(result.message);
+    onGenerated();
     setQuiz(result.data);
     setAnswers(result.data.questions.map(() => null));
     setAttempt(null);

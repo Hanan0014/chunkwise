@@ -132,3 +132,4 @@ h1 span { color: #718c73; }
 .option-chosen { color: #b05449; }
 .result-why { margin: 4px 0 0; color: #4e5c52; font-size: 12px; line-height: 1.6; }
 .history-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.notice { margin: 0; padding: 10px 12px; border: 1px solid #e8dfc5; border-radius: 8px; background: #fbf7ea; color: #6b5d33; font-size: 12px; line-height: 1.6; }
