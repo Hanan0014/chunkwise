@@ -481,7 +481,7 @@ function ModuleView({
           <span className="doc-icon" aria-label={`PDF ${index + 1}`}>
             {index + 1}
           </span>
-          <div>
+          <div className="doc-title">
             <p className="doc-name">{document.filename}</p>
             <div className="doc-meta">
               <span className={`chip ${status.tone}`}>
@@ -489,6 +489,30 @@ function ModuleView({
               </span>
               <span className="chip">{document.page_count} pages</span>
             </div>
+          </div>
+          <div className="doc-tools">
+            {document.status === "ready" && (
+              <button
+                className={`tool-btn${searching === document.id ? " tool-btn-on" : ""}`}
+                type="button"
+                aria-label={searching === document.id ? `Close search in ${document.filename}` : `Search ${document.filename}`}
+                title={searching === document.id ? "Close search" : "Search this PDF"}
+                aria-expanded={searching === document.id}
+                onClick={() => setSearching(searching === document.id ? null : document.id)}
+              >
+                <SearchIcon />
+              </button>
+            )}
+            <button
+              className="tool-btn tool-btn-danger"
+              type="button"
+              aria-label={`Delete ${document.filename}`}
+              title="Delete this PDF"
+              aria-expanded={confirming === document.id}
+              onClick={() => setConfirming(confirming === document.id ? null : document.id)}
+            >
+              <TrashIcon />
+            </button>
           </div>
         </div>
         {document.status === "failed" && document.error && <p className="message message-error">{document.error}</p>}
@@ -498,23 +522,6 @@ function ModuleView({
             Reading and indexing the slides. This page updates on its own.
           </p>
         )}
-        <div className="doc-actions">
-          {document.status === "ready" && (
-            <button
-              className="btn btn-ghost"
-              type="button"
-              aria-expanded={searching === document.id}
-              onClick={() => setSearching(searching === document.id ? null : document.id)}
-            >
-              {searching === document.id ? "Close search" : "Search"}
-            </button>
-          )}
-          {confirming !== document.id && (
-            <button className="btn btn-danger-ghost" type="button" onClick={() => setConfirming(document.id)}>
-              Delete
-            </button>
-          )}
-        </div>
         {confirming === document.id && (
           <div className="message message-error spread" role="alertdialog" aria-label="Confirm delete">
             <span>Delete this PDF? Its quizzes and results go too. This can't be undone.</span>
@@ -600,5 +607,26 @@ function ModuleView({
         )}
       </div>
     </>
+  );
+}
+
+// Small line icons; the buttons that use them carry the text label.
+function SearchIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+      <path d="M9 7V4h6v3" />
+    </svg>
   );
 }
