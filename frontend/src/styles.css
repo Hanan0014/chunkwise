@@ -268,3 +268,12 @@ p { margin: 0; }
 .start { display: grid; gap: 18px; max-width: 620px; margin: 6vh auto 0; text-align: center; }
 .start .dropzone { min-height: 180px; }
 @media (min-width: 900px) { .mobile-only { display: none !important; } }
+
+/* Delete and reorder (T19 revision) */
+.btn-danger { background: var(--danger); color: var(--surface); }
+.btn-danger-ghost { background: transparent; color: var(--danger); }
+.btn-danger-ghost:hover:not(:disabled) { background: var(--danger-soft); }
+.drag-handle { display: grid; width: 44px; height: 44px; flex: none; place-items: center; margin: -2px -4px 0 -8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); font-size: 20px; cursor: grab; touch-action: none; }
+.drag-handle:hover { background: var(--surface-2); }
+.drag-handle:active { cursor: grabbing; }
+.doc-dragging { outline: 2px dashed var(--primary); outline-offset: 2px; opacity: 0.85; }

@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, KeyboardEvent, PointerEvent, useEffect, useState } from "react";
 
 import { request } from "./api";
 import DocumentSearch from "./DocumentSearch";
@@ -13,6 +13,7 @@ type Document = {
   status: "queued" | "processing" | "ready" | "failed";
   error: string | null;
   course_id: number | null;
+  position: number;
   created_at: string;
 };
 type Module = { id: number; name: string; document_count: number };
@@ -244,7 +245,6 @@ export default function Workspace({
               token={token}
               module={current ?? null}
               documents={view.kind === "module" ? documents.filter((d) => d.course_id === view.id) : unsorted}
-              modules={modules}
               level={level}
               onLevel={setLevel}
               quizProps={quizProps}
@@ -350,7 +350,6 @@ function ModuleView({
   token,
   module,
   documents,
-  modules,
   level,
   onLevel,
   quizProps,
@@ -359,7 +358,6 @@ function ModuleView({
   token: string;
   module: Module | null;
   documents: Document[];
-  modules: Module[];
   level: Level;
   onLevel: (level: Level) => void;
   quizProps: { token: string; level: Level; onGenerated: () => void; onSubmitted: () => void };
@@ -368,6 +366,16 @@ function ModuleView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
+  // The student's order: by saved position, then upload order. Kept locally while dragging.
+  const sorted = [...documents].sort((a, b) => a.position - b.position || a.id - b.id);
+  const [order, setOrder] = useState<number[]>(sorted.map((d) => d.id));
+  const [dragging, setDragging] = useState<number | null>(null);
+  const known = sorted.map((d) => d.id).join(",");
+  useEffect(() => {
+    if (dragging === null) setOrder(known ? known.split(",").map(Number) : []);
+  }, [known]); // not dragging: a refresh mid-drag must not undo the move
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -384,19 +392,65 @@ function ModuleView({
     else setError(result.message);
   }
 
-  async function move(event: FormEvent<HTMLSelectElement>, documentId: number) {
-    const value = (event.target as HTMLSelectElement).value;
-    const result = await request(`/documents/${documentId}/module`, {
-      method: "PUT",
-      body: { course_id: value ? Number(value) : null },
-      token,
-    });
-    if (result.ok) onChanged();
+  async function remove(documentId: number) {
+    setDeleting(documentId);
+    setError(null);
+    const result = await request(`/documents/${documentId}`, { method: "DELETE", token });
+    setDeleting(null);
+    setConfirming(null);
+    if (result.ok || result.status === 204) onChanged();
     else setError(result.message);
   }
 
-  // Upload order: the first PDF added is number 1, later ones follow below it.
-  const ordered = [...documents].sort((a, b) => a.id - b.id);
+  async function saveOrder(ids: number[]) {
+    const result = await request("/documents/order", { method: "PUT", body: { document_ids: ids }, token });
+    if (!result.ok) setError(result.message);
+    onChanged();
+  }
+
+  // Drag a card by its handle (mouse or touch): the card under the pointer swaps places.
+  function startDrag(event: PointerEvent<HTMLButtonElement>, id: number) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(id);
+  }
+
+  function dragOver(event: PointerEvent<HTMLButtonElement>) {
+    if (dragging === null) return;
+    const over = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest("[data-doc-id]")
+      ?.getAttribute("data-doc-id");
+    if (!over || Number(over) === dragging) return;
+    setOrder((current) => {
+      const next = current.filter((id) => id !== dragging);
+      next.splice(current.indexOf(Number(over)), 0, dragging);
+      return next;
+    });
+  }
+
+  function endDrag() {
+    if (dragging === null) return;
+    setDragging(null);
+    saveOrder(order);
+  }
+
+  // Keyboard alternative: the handle moves its card with the arrow keys.
+  function nudge(event: KeyboardEvent<HTMLButtonElement>, id: number) {
+    const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const from = order.indexOf(id);
+    const to = from + step;
+    if (to < 0 || to >= order.length) return;
+    const next = [...order];
+    [next[from], next[to]] = [next[to], next[from]];
+    setOrder(next);
+    saveOrder(next);
+  }
+
+  const byId = new Map(documents.map((d) => [d.id, d]));
+  const ordered = order.map((id) => byId.get(id)).filter((d): d is Document => d !== undefined);
   const usable = ordered.filter((d) => d.status !== "failed");
   const failed = ordered.filter((d) => d.status === "failed");
   const ready = usable.filter((d) => d.status === "ready").length;
@@ -404,8 +458,26 @@ function ModuleView({
   function card(document: Document, index: number) {
     const status = STATUS[document.status];
     return (
-      <li className="card doc" key={document.id}>
+      <li
+        className={`card doc${dragging === document.id ? " doc-dragging" : ""}`}
+        key={document.id}
+        data-doc-id={document.status === "failed" ? undefined : document.id}
+      >
         <div className="doc-head">
+          {document.status !== "failed" && (
+            <button
+              className="drag-handle"
+              type="button"
+              aria-label={`Move ${document.filename}: drag, or use the up and down arrow keys`}
+              onPointerDown={(e) => startDrag(e, document.id)}
+              onPointerMove={dragOver}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onKeyDown={(e) => nudge(e, document.id)}
+            >
+              ⠿
+            </button>
+          )}
           <span className="doc-icon" aria-label={`PDF ${index + 1}`}>
             {index + 1}
           </span>
@@ -437,20 +509,26 @@ function ModuleView({
               {searching === document.id ? "Close search" : "Search"}
             </button>
           )}
-          {modules.length > 0 && (
-            <label className="row muted small">
-              Move to
-              <select className="select select-inline" value={document.course_id ?? ""} onChange={(e) => move(e, document.id)}>
-                <option value="">Unsorted</option>
-                {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {confirming !== document.id && (
+            <button className="btn btn-danger-ghost" type="button" onClick={() => setConfirming(document.id)}>
+              Delete
+            </button>
           )}
         </div>
+        {confirming === document.id && (
+          <div className="message message-error spread" role="alertdialog" aria-label="Confirm delete">
+            <span>Delete this PDF? Its quizzes and results go too. This can't be undone.</span>
+            <span className="row">
+              <button className="btn btn-danger" type="button" onClick={() => remove(document.id)} disabled={deleting === document.id}>
+                {deleting === document.id && <span className="spinner" aria-hidden="true" />}
+                Delete
+              </button>
+              <button className="btn btn-secondary" type="button" onClick={() => setConfirming(null)}>
+                Cancel
+              </button>
+            </span>
+          </div>
+        )}
         {searching === document.id && <DocumentSearch documentId={document.id} token={token} />}
         {document.status === "ready" && <QuizPanel generateUrl={`/documents/${document.id}/quizzes`} {...quizProps} />}
       </li>

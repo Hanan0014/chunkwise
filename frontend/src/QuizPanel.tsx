@@ -80,7 +80,7 @@ export default function QuizPanel({
       <div className="stack">
         <button className="btn btn-primary quiz-start" type="button" onClick={generate} disabled={generating}>
           {generating && <span className="spinner" aria-hidden="true" />}
-          {generating ? "Writing and checking your questions…" : `${label} · ${LEVEL_NAMES[level]}`}
+          {generating ? "Writing and checking your questions…" : label}
         </button>
         {generating && (
           <p className="muted small" role="status">
@@ -119,7 +119,7 @@ export default function QuizPanel({
           <AttemptResult attempt={attempt} />
           <button className="btn btn-primary" type="button" onClick={generate} disabled={generating}>
             {generating && <span className="spinner" aria-hidden="true" />}
-            {generating ? "Writing a new quiz…" : `Try another quiz · ${LEVEL_NAMES[level]}`}
+            {generating ? "Writing a new quiz…" : "Try another quiz"}
           </button>
           {error && (
             <p className="message message-error" role="alert">
