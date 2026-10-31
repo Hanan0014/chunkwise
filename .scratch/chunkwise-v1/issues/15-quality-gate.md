@@ -21,3 +21,6 @@ The human check that matters most: read 50 generated questions from the 5 PDFs a
 
 ## Blocked by
 - 14 · Eval harness
+
+## Progress
+- Round 1 (2026-10-31): `evals/quality_sample.py round1` generated 50 questions (Easy 10, Medium 19, Hard 21: the `is2205-questions` Medium quiz shipped 9 after the grounding check, so one Hard question from the top-up filled the gap), 48,451 tokens. Sheet: `backend/evals/output/quality_round1.md` (git-ignored). Owner's verdicts: _pending_.
